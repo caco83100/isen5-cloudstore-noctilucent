@@ -4,13 +4,15 @@ export interface OrderItem {
 }
 
 export interface CheckoutRequest {
-  user_id: string;
+  // Optionnel et indicatif : C passe la commande au nom du titulaire du jeton (réponse de /auth/verify)
+  user_id?: string;
   items: OrderItem[];
   payment_method: string;
 }
 
 export interface CheckoutResponse {
   order_id: string;
+  user_id?: string;
   status: 'CONFIRMED' | 'FAILED';
   total_cents?: number;
   reservation_id?: string;

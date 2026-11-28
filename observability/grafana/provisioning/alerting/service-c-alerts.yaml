@@ -1,0 +1,70 @@
+# Alertes du service C (Order & Checkout) - provisionnées au démarrage de Grafana.
+# Review du service C : "Add a downtime panel and an alert on up == 0".
+# Visibles dans Grafana > Alerting > Alert rules (dossier CloudStore).
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: service-c-order
+    folder: CloudStore
+    interval: 30s
+    rules:
+      # C ne répond plus à Prometheus (processus arrêté ou planté)
+      - uid: service-c-down
+        title: "Service C DOWN (checkout indisponible)"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'up{job="service-c-order"}'
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        for: 30s
+        noDataState: Alerting
+        execErrState: Alerting
+        labels: { severity: critical, service: service-c-order }
+        annotations:
+          summary: "Service C ne répond plus : plus aucun checkout possible"
+          runbook: "docker compose ps service-c ; docker compose logs --tail=50 service-c ; Loki : {service_name=\"service-c-order\"} | severity_text=\"FATAL\""
+
+      # Une dépendance de C (A, B ou D) est injoignable : les checkouts échouent
+      - uid: service-c-dependency-down
+        title: "Service C : dépendance injoignable (A, B ou D)"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'min by (dependency) (checkout_dependency_up{job="service-c-order"})'
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        for: 30s
+        noDataState: OK
+        execErrState: Alerting
+        labels: { severity: critical, service: service-c-order }
+        annotations:
+          summary: "C ne joint plus {{ $labels.dependency }} : les checkouts vont échouer en 502/504"
