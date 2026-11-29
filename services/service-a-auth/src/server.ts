@@ -4,33 +4,54 @@ import cors from 'cors';
 import jwt from 'jsonwebtoken';
 import { LoginRequest, TokenResponse, AuthVerifyResponse, ErrorResponse } from './types';
 import { trace, context, propagation, metrics, SpanStatusCode } from '@opentelemetry/api';
-import { prometheusExporter } from './instrumentation'; // Import de l'instance partagée
-import { log } from './logger';
+import { prometheusExporter, LATENCY_BUCKETS_S } from './instrumentation'; // Import de l'instance partagée
+import { log, clip } from './logger';
 
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 8081;
 const JWT_SECRET = process.env.JWT_SECRET || 'ma_cle_secrete_par_defaut';
+const USING_DEFAULT_SECRET = !process.env.JWT_SECRET;
 const SERVICE_NAME = 'service-a-auth';
 
-// Initialisation des métriques RED manuelles[cite: 1]
+// Limites d'entrée : un corps de login n'a jamais besoin de 100 Ko.
+const BODY_LIMIT = '10kb';
+const MAX_USERNAME_LEN = 128;
+const MAX_PASSWORD_LEN = 256;
+
+// ==========================================
+// Métriques
+// ==========================================
 const meter = metrics.getMeter(SERVICE_NAME);
+
+// RED : toutes les requêtes HTTP
 const requestCounter = meter.createCounter('http_requests_total', { description: 'Total number of HTTP requests' });
 const requestDuration = meter.createHistogram('http_request_duration_seconds', {
   description: 'Duration of HTTP requests in seconds',
   unit: 's',
-  // Buckets en secondes (les buckets par défaut d'OTel sont prévus pour des millisecondes)
-  advice: { explicitBucketBoundaries: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5] },
+  // Buckets en secondes, avec un découpage fin sous 5 ms (A répond en 1 à 5 ms).
+  // Le bucket 0.1 est conservé : il sert aux SLO « sous 100 ms » du dashboard.
+  advice: { explicitBucketBoundaries: LATENCY_BUCKETS_S },
 });
+
+// MÉTIER : ce que les 4xx racontent vraiment (valeurs bornées -> pas d'explosion de cardinalité)
+//   result = success | missing_credentials | invalid_field_types | field_too_long | invalid_credentials
+const loginCounter = meter.createCounter('auth_login_total', { description: 'Login attempts, by result' });
+//   result = valid | token_missing | token_expired | token_invalid | token_not_active
+const verifyCounter = meter.createCounter('auth_token_verify_total', { description: 'Token verifications, by result' });
 
 // Spans internes (cascade Jaeger) : user store, signature et vérification du JWT
 const tracer = trace.getTracer(SERVICE_NAME);
 
 app.use(cors());
-// express.json() est enregistré APRÈS le middleware de métriques (plus bas),
-// pour que les requêtes au JSON invalide (400) soient comptées elles aussi.
 
 // Routes techniques exclues des logs d'accès (voir plus bas)
 const NOISY_ROUTES = new Set(['/metrics', '/healthz']);
+
+// Marque une requête refusée : le motif sera repris dans le log d'accès, dans le span et dans la métrique.
+function setReason(res: Response, reason: string): void {
+  res.locals.reason = reason;
+  trace.getActiveSpan()?.setAttribute('app.rejection.reason', reason);
+}
 
 // Middleware global pour la collecte des métriques RED
 app.use((req, res, next) => {
@@ -38,28 +59,30 @@ app.use((req, res, next) => {
   res.on('finish', () => {
     const duration = process.hrtime(startTime);
     const durationInSeconds = duration[0] + duration[1] / 1e9;
-    // 'unmatched' évite d'exploser la cardinalité avec des URL inconnues (404)
-    const attributes = { route: req.route?.path || 'unmatched', method: req.method, status_code: res.statusCode };
+    // 'unmatched' évite d'exploser la cardinalité avec des URL inconnues (404).
+    // express.json() est monté au niveau de la route (voir /auth/login) : même un
+    // JSON invalide ou trop gros est donc rattaché à /auth/login et plus à 'unmatched'.
+    const route = req.route?.path || 'unmatched';
+    const attributes = { route, method: req.method, status_code: res.statusCode };
     requestCounter.add(1, attributes);
     requestDuration.record(durationInSeconds, attributes);
 
     // Log d'accès : un par requête, corrélé à la trace via le contexte actif.
     // Pas de log pour les sondes techniques (Prometheus scrape /metrics toutes
-    // les 5 s, Docker appelle /healthz) : elles noieraient les vrais logs.
-    // Elles restent comptées dans les métriques ci-dessus.
-    if (NOISY_ROUTES.has(attributes.route)) return;
+    // les 5 s, Docker appelle /healthz) : elles restent comptées dans les métriques.
+    if (NOISY_ROUTES.has(route)) return;
     const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info';
-    log(level, 'HTTP request completed', {
-      'http.method': req.method,
-      'http.route': attributes.route,
-      'http.status_code': res.statusCode,
-      'http.duration_s': durationInSeconds,
+    log(level, `${req.method} ${route} -> ${res.statusCode}`, {
+      method: req.method,
+      route,
+      status_code: res.statusCode,
+      duration_ms: Math.round(durationInSeconds * 100000) / 100,
+      reason: res.locals.reason, // présent pour tout refus (4xx) : pourquoi la requête a été rejetée
+      user_id: res.locals.userId,
     });
   });
   next();
 });
-
-app.use(express.json());
 
 // Operational health probe
 app.get('/healthz', (_req: Request, res: Response) => {
@@ -75,66 +98,63 @@ app.get('/metrics', (req: Request, res: Response) => {
 });
 
 // ==========================================
-// Service Endpoints (Skeleton)
+// Service Endpoints
 // ==========================================
 
 /**
  * POST /auth/login
- * Purpose: Accepts customer credentials, issues JWT or session token.
- * Skeleton: Returns 501 Not Implemented.
+ * Accepts customer credentials, issues a JWT.
+ * express.json() est déclaré ICI (et non globalement) : si le corps est invalide,
+ * Express a déjà résolu la route, donc la requête reste étiquetée /auth/login
+ * dans les métriques, les logs et les traces.
  */
-app.post('/auth/login', (req: Request<{}, {}, LoginRequest>, res: Response<TokenResponse | ErrorResponse>) => {
-  // TODO [Before day 2]:
-  // 1. Validate credentials payload.
-  const { username, password } = req.body;
+app.post('/auth/login', express.json({ limit: BODY_LIMIT }), (req: Request<{}, {}, LoginRequest>, res: Response<TokenResponse | ErrorResponse>) => {
+  const { username, password } = (req.body ?? {}) as LoginRequest;
   const activeSpan = trace.getActiveSpan();
 
-  // 1. Verify that username and password are provided in the request body.
+  // 1. Validation de la forme de la requête
   if (!username || !password) {
-    log('warn', 'Login rejected: missing credentials');
-    return res.status(400).json({
-      error: 'Bad Request',
-      message: 'Username and password are required',
-      status_code: 400
-    });
+    setReason(res, 'missing_credentials');
+    loginCounter.add(1, { result: 'missing_credentials' });
+    log('warn', 'Login rejected: username or password missing', { route: '/auth/login', reason: 'missing_credentials', status_code: 400 });
+    return res.status(400).json({ error: 'Bad Request', message: 'Username and password are required', status_code: 400 });
+  }
+  if (typeof username !== 'string' || typeof password !== 'string') {
+    setReason(res, 'invalid_field_types');
+    loginCounter.add(1, { result: 'invalid_field_types' });
+    log('warn', 'Login rejected: username and password must be strings', { route: '/auth/login', reason: 'invalid_field_types', status_code: 400 });
+    return res.status(400).json({ error: 'Bad Request', message: 'Username and password must be strings', status_code: 400 });
+  }
+  if (username.length > MAX_USERNAME_LEN || password.length > MAX_PASSWORD_LEN) {
+    setReason(res, 'field_too_long');
+    loginCounter.add(1, { result: 'field_too_long' });
+    log('warn', 'Login rejected: username or password too long', { route: '/auth/login', reason: 'field_too_long', status_code: 400, username_length: username.length });
+    return res.status(400).json({ error: 'Bad Request', message: 'Username or password too long', status_code: 400 });
   }
 
-  //Mock
+  // 2. Vérification des identifiants (mock)
   // Span interne "user_store.find" : simule la requête à la base d'utilisateurs
   const credentialsOk = tracer.startActiveSpan('user_store.find', (span) => {
-    span.setAttributes({ 'db.system': 'in-memory', 'db.operation': 'find_user', 'app.username': username });
+    span.setAttributes({ 'db.system': 'in-memory', 'db.operation': 'find_user', 'app.username': clip(username, 64) });
     const ok = username === 'alice' && password === 'mon_password';
     span.setAttribute('app.user.found', ok);
+    // Un refus d'identifiants est une erreur du client (401), pas une panne : on ajoute le motif en event.
+    if (!ok) span.addEvent('login.rejected', { reason: 'invalid_credentials' });
     span.end();
     return ok;
   });
 
   if (!credentialsOk) {
-    log('warn', 'Login failed: invalid credentials', { username });
-    return res.status(401).json({
-      error: 'Unauthorized',
-      message: 'Invalid credentials',
-      status_code: 401
-    });
+    setReason(res, 'invalid_credentials');
+    loginCounter.add(1, { result: 'invalid_credentials' });
+    log('warn', 'Login failed: invalid credentials', { route: '/auth/login', reason: 'invalid_credentials', status_code: 401, username: clip(username, 64) });
+    return res.status(401).json({ error: 'Unauthorized', message: 'Invalid credentials', status_code: 401 });
   }
 
-  // 2. Verify credentials against a user store (e.g., database, mock).
-  // const user = await findUserByUsername(username);
-  // if (!user || !verifyPassword(password, user.passwordHash)) {
-  //   return res.status(401).json({ error: 'Unauthorized', message: 'Invalid credentials', status_code: 401 });
-  // }
-
-  // 3. Simulate successful authentication for the skeleton implementation.
-  //const userId = 'user-placeholder-id';
-  const userId = 'user-alice-id'
+  // 3. Authentification simulée réussie
+  const userId = 'user-alice-id';
   const expiresInSeconds = 3600; // 1 hour
-
-  // 2. Issue signed JWT/session token containing user ID.
-
-  const tokenPayload = {
-    user_id: userId,
-    username: username,
-  };
+  const tokenPayload = { user_id: userId, username };
 
   const token = tracer.startActiveSpan('token.sign', (span) => {
     span.setAttribute('auth.token.expires_in_s', expiresInSeconds);
@@ -143,48 +163,34 @@ app.post('/auth/login', (req: Request<{}, {}, LoginRequest>, res: Response<Token
     return signed;
   });
 
-  // 3. Inject trace context and baggage (observability to implement later)
+  // 4. Contexte de trace et baggage
+  res.locals.userId = userId;
+  loginCounter.add(1, { result: 'success' });
   activeSpan?.setAttribute('app.user.id', userId);
   const currentBaggage = propagation.getBaggage(context.active()) || propagation.createBaggage();
   const updatedBaggage = currentBaggage.setEntry('user_id', { value: userId });
   context.with(propagation.setBaggage(context.active(), updatedBaggage), () => {
-    log('info', 'User logged in', { user_id: userId });
-  });
-  // 4. Return TokenResponse (200 OK) or Unauthorized (401).
-
-  return res.status(200).json({
-    token: token,
-    user_id: userId,
-    expires_in: expiresInSeconds,
+    log('info', 'User logged in', { route: '/auth/login', user_id: userId });
   });
 
-  //res.status(501).json({
-  //  error: 'Not Implemented',
-  //  message: 'POST /auth/login is not implemented in this skeleton. Implement authentication logic before day 2.',
-  //  status_code: 501,
-  //});
+  return res.status(200).json({ token, user_id: userId, expires_in: expiresInSeconds });
 });
 
 /**
  * GET /auth/verify
- * Purpose: Validates token in Authorization header: Bearer <token>.
- * Skeleton: Returns 501 Not Implemented.
+ * Validates token in Authorization header: Bearer <token>.
  */
 app.get('/auth/verify', (req: Request, res: Response<AuthVerifyResponse | ErrorResponse>) => {
-  // TODO [Before day 2]:
-  // 1. Extract Bearer token from req.headers.authorization.
   const authHeader = req.headers.authorization;
   const token = authHeader?.match(/^Bearer\s+(\S+)$/i)?.[1];
   const activeSpan = trace.getActiveSpan();
 
-  // If the token is missing or malformed, return 401 Unauthorized.
+  // Jeton absent ou mal formé dans l'en-tête
   if (!token) {
-    log('warn', 'Verify rejected: missing or malformed token');
-    return res.status(401).json({
-      error: 'Unauthorized',
-      message: 'Missing or malformed authorization token',
-      status_code: 401,
-    });
+    setReason(res, 'token_missing');
+    verifyCounter.add(1, { result: 'token_missing' });
+    log('warn', 'Verify rejected: Authorization header missing or not "Bearer <token>"', { route: '/auth/verify', reason: 'token_missing', status_code: 401 });
+    return res.status(401).json({ error: 'Unauthorized', message: 'Missing or malformed authorization token', status_code: 401 });
   }
 
   try {
@@ -193,11 +199,7 @@ app.get('/auth/verify', (req: Request, res: Response<AuthVerifyResponse | ErrorR
     // c'est une erreur du client (401), pas une panne de A.
     const decoded = tracer.startActiveSpan('token.verify', (span) => {
       try {
-        const payload = jwt.verify(token, JWT_SECRET) as {
-          user_id: string;
-          username?: string;
-          roles?: string[];
-        };
+        const payload = jwt.verify(token, JWT_SECRET) as { user_id: string; username?: string; roles?: string[] };
         span.setAttribute('auth.token.valid', true);
         return payload;
       } catch (err) {
@@ -209,34 +211,83 @@ app.get('/auth/verify', (req: Request, res: Response<AuthVerifyResponse | ErrorR
       }
     });
 
+    res.locals.userId = decoded.user_id;
+    verifyCounter.add(1, { result: 'valid' });
     activeSpan?.setAttribute('app.user.id', decoded.user_id);
     const currentBaggage = propagation.getBaggage(context.active()) || propagation.createBaggage();
     const updatedBaggage = currentBaggage.setEntry('user_id', { value: decoded.user_id });
 
     context.with(propagation.setBaggage(context.active(), updatedBaggage), () => {
-      log('info', 'Token verified', { user_id: decoded.user_id });
+      log('info', 'Token verified', { route: '/auth/verify', user_id: decoded.user_id });
     });
 
     return res.status(200).json({ valid: true, user_id: decoded.user_id, roles: decoded.roles });
   } catch (error) {
-    log('warn', 'Invalid or expired token');
+    // Le motif exact du refus (jeton expiré, signature invalide...) est dans le log, la métrique et le span.
+    const name = (error as Error).name;
+    const reason = name === 'TokenExpiredError' ? 'token_expired' : name === 'NotBeforeError' ? 'token_not_active' : 'token_invalid';
+    const detail: Record<string, string | undefined> = {
+      token_expired: 'Verify rejected: token expired',
+      token_not_active: 'Verify rejected: token not yet active',
+      token_invalid: 'Verify rejected: token malformed or bad signature',
+    };
+    // Pour un jeton expiré, on retrouve à qui il appartenait (lecture SANS vérification : donnée indicative).
+    const claimed = reason === 'token_expired' ? (jwt.decode(token) as unknown as { user_id?: string } | null) : null;
+    const expiredAt = (error as { expiredAt?: Date }).expiredAt;
+    setReason(res, reason);
+    verifyCounter.add(1, { result: reason });
+    log('warn', detail[reason] as string, {
+      route: '/auth/verify',
+      reason,
+      status_code: 401,
+      claimed_user_id: claimed?.user_id,
+      expired_at: expiredAt ? new Date(expiredAt).toISOString() : undefined,
+    });
     return res.status(401).json({ error: 'Unauthorized', message: 'Invalid or expired token', status_code: 401 });
   }
 });
 
+// Routes inconnues : réponse JSON (et non la page HTML par défaut d'Express) + un log.
+app.use((req: Request, res: Response) => {
+  setReason(res, 'route_not_found');
+  log('warn', 'Route not found', { route: 'unmatched', reason: 'route_not_found', status_code: 404, method: req.method, path: clip(req.path, 100) });
+  res.status(404).json({ error: 'Not Found', message: `Route ${req.method} ${clip(req.path, 100)} does not exist`, status_code: 404 });
+});
+
 // Gestionnaire d'erreurs (doit être déclaré APRÈS les routes).
-// express.json() lève une erreur sur un corps mal formé : on répond un 400 en JSON
-// au lieu de la page HTML par défaut d'Express. Toute autre erreur -> 500 en JSON.
-app.use((err: { type?: string; status?: number; message?: string }, _req: Request, res: Response, _next: NextFunction) => {
+// express.json() lève une erreur sur un corps mal formé ou trop gros : on répond en JSON.
+// Toute autre erreur -> 500 en JSON.
+app.use((err: { type?: string; status?: number; message?: string }, req: Request, res: Response, _next: NextFunction) => {
   const status = err.status && err.status >= 400 && err.status < 500 ? err.status : 500;
+  const reason =
+    err.type === 'entity.parse.failed' ? 'malformed_json' : err.type === 'entity.too.large' ? 'body_too_large' : status < 500 ? 'bad_request' : 'unexpected_error';
   const message = err.type === 'entity.parse.failed' ? 'Malformed JSON body' : status < 500 ? err.message ?? 'Bad Request' : 'Unexpected error';
   if (status >= 500) {
     trace.getActiveSpan()?.setStatus({ code: SpanStatusCode.ERROR, message: err.message });
   }
-  log(status >= 500 ? 'error' : 'warn', 'Request rejected by error handler', { reason: message, status_code: status });
+  setReason(res, reason);
+  log(status >= 500 ? 'error' : 'warn', 'Request rejected by error handler', {
+    reason,
+    detail: message,
+    status_code: status,
+    method: req.method,
+    route: req.route?.path ?? 'unmatched',
+  });
   res.status(status).json({ error: status < 500 ? 'Bad Request' : 'Internal Server Error', message, status_code: status });
+});
+
+// Un crash silencieux est le pire cas : on le journalise avant de quitter (Docker redémarre le conteneur).
+process.on('unhandledRejection', (reason) => {
+  log('error', 'Unhandled promise rejection', { reason: String(reason) });
+});
+process.on('uncaughtException', (err) => {
+  log('error', 'Uncaught exception, shutting down', { reason: err.message });
+  setTimeout(() => process.exit(1), 1500); // laisse le temps à l'export OTLP d'envoyer ce dernier log
 });
 
 app.listen(PORT, '0.0.0.0', () => {
   log('info', `${SERVICE_NAME} listening on port ${PORT}`, { port: PORT });
+  if (USING_DEFAULT_SECRET) {
+    log('warn', 'JWT_SECRET is not set: using the default signing key. Define JWT_SECRET in docker-compose.yml.', { reason: 'default_jwt_secret' });
+  }
 });
