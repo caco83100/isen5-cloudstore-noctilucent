@@ -66,7 +66,7 @@
       "id": 1000,
       "type": "gauge",
       "title": "C · Order (checkout, parcours client)",
-      "description": "C1 : dispo ≥ 99,9 %. SLI = % de POST /orders/checkout sans 5xx (401, 402, 409 = refus métier, non comptés). | C2 : < 1 s pour 95 %. SLI = % de POST /orders/checkout répondus en moins de 1 s. Calculé sur la période affichée, mêmes SLI que le dashboard détaillé (lien).",
+      "description": "C1 : dispo ≥ 99,9 %. SLI = % de POST /orders/checkout sans 5xx (401, 402, 409 = refus métier, non comptés). | C2 : < 1 s pour 95 %. SLI = % de POST /orders/checkout répondus en moins de 1 s. Calculé sur la période affichée, mêmes SLI que le dashboard détaillé (lien). C1 inclut up{job=\"service-c-order\"} : le SLO baisse aussi quand C lui-même est arrêté.",
       "gridPos": {
         "x": 0,
         "y": 1,
@@ -186,7 +186,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\", status_code!~\"5..\"}[$__range])) / sum(rate(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\"}[$__range]))"
+          "expr": "((sum(increase(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\", status_code!~\"5..\"}[$__range])) / sum(increase(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\"}[$__range]))) > -1 or vector(1)) * scalar(avg_over_time(up{job=\"service-c-order\"}[$__range]))"
         },
         {
           "refId": "B",
@@ -194,7 +194,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_request_duration_seconds_bucket{job=\"service-c-order\", route=\"/orders/checkout\", le=\"1\"}[$__range])) / sum(rate(http_request_duration_seconds_count{job=\"service-c-order\", route=\"/orders/checkout\"}[$__range]))"
+          "expr": "((sum(rate(http_request_duration_seconds_bucket{job=\"service-c-order\", route=\"/orders/checkout\", le=\"1\"}[$__range])) / sum(rate(http_request_duration_seconds_count{job=\"service-c-order\", route=\"/orders/checkout\"}[$__range]))) > -1 or vector(1))"
         }
       ]
     },
@@ -773,7 +773,7 @@
     {
       "id": 103,
       "type": "stat",
-      "title": "Budget d'erreur checkout restant (SLO C1)",
+      "title": "Budget d'erreur checkout (SLO C1, 24 h)",
       "description": "Part du 0,1 % d'échecs (5xx) autorisés par le SLO C1 qui n'est pas encore consommée. Error Budget Policy du cours : > 20 % vert, 0-20 % orange, < 0 % (budget épuisé, feature freeze) rouge.",
       "gridPos": {
         "x": 6,
@@ -830,7 +830,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1 - (1 - (sum(rate(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\", status_code!~\"5..\"}[$__range])) / sum(rate(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\"}[$__range])))) / (1 - 0.999)"
+          "expr": "1 - (1 - (((sum(increase(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\", status_code!~\"5..\"}[24h])) / sum(increase(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\"}[24h]))) > -1 or vector(1)) * scalar(avg_over_time(up{job=\"service-c-order\"}[24h])))) / (1 - 0.999)"
         }
       ]
     },

@@ -7,7 +7,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 3,
+  "version": 4,
   "refresh": "10s",
   "time": {
     "from": "now-30m",
@@ -30,12 +30,12 @@
     {
       "id": 101,
       "type": "gauge",
-      "title": "SLO 1 - Disponibilité checkout (objectif 99,9 %)",
-      "description": "SLI = % de POST /orders/checkout sans erreur 5xx sur la période. Les 4xx (401 token, 402 paiement refusé, 409 rupture de stock) sont des refus métier normaux, non comptés comme pannes.",
+      "title": "SLO 1 · Dispo ≥ 99,9 %",
+      "description": "SLI = (checkouts sans 5xx / checkouts) × (part du temps où C répond à Prometheus). Le facteur up rend le SLO sensible à l'arrêt de C lui-même : un service mort ne renvoie pas de 5xx. Les 4xx (401, 402, 409…) sont des refus métier, non comptés comme pannes. Sans trafic sur la période, le SLI vaut la seule disponibilité de C (up).",
       "gridPos": {
         "x": 0,
         "y": 1,
-        "w": 6,
+        "w": 5,
         "h": 5
       },
       "datasource": {
@@ -86,19 +86,19 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\", status_code!~\"5..\"}[$__range])) / sum(rate(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\"}[$__range]))"
+          "expr": "((sum(increase(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\", status_code!~\"5..\"}[$__range])) / sum(increase(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\"}[$__range]))) > -1 or vector(1)) * scalar(avg_over_time(up{job=\"service-c-order\"}[$__range]))"
         }
       ]
     },
     {
       "id": 102,
       "type": "gauge",
-      "title": "SLO 2 - Latence checkout < 1 s (objectif 95 %)",
-      "description": "SLI = % de POST /orders/checkout répondus en moins de 1 s. Seuil à 1 s car le paiement (service D) prend ~800 ms par conception.",
+      "title": "SLO 2 · 95 % < 1 s",
+      "description": "SLI = % de POST /orders/checkout répondus en moins de 1 s. Seuil à 1 s car le paiement (service D) prend ~800 ms par conception. Sans trafic sur la période, la jauge affiche 100 %.",
       "gridPos": {
-        "x": 6,
+        "x": 5,
         "y": 1,
-        "w": 6,
+        "w": 5,
         "h": 5
       },
       "datasource": {
@@ -149,19 +149,19 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_request_duration_seconds_bucket{job=\"service-c-order\", route=\"/orders/checkout\", le=\"1\"}[$__range])) / sum(rate(http_request_duration_seconds_count{job=\"service-c-order\", route=\"/orders/checkout\"}[$__range]))"
+          "expr": "((sum(rate(http_request_duration_seconds_bucket{job=\"service-c-order\", route=\"/orders/checkout\", le=\"1\"}[$__range])) / sum(rate(http_request_duration_seconds_count{job=\"service-c-order\", route=\"/orders/checkout\"}[$__range]))) > -1 or vector(1))"
         }
       ]
     },
     {
       "id": 103,
       "type": "stat",
-      "title": "Budget d'erreur restant",
-      "description": "Part du 0,1 % d'échecs (5xx) autorisés par le SLO 1 qui n'est pas encore consommée",
+      "title": "Budget d'erreur (24 h)",
+      "description": "Part restante des 0,1 % d'échecs autorisés par le SLO 1, calculée sur une fenêtre fixe de 24 h (et non sur la période affichée). Inclut les arrêts de C.",
       "gridPos": {
-        "x": 12,
+        "x": 10,
         "y": 1,
-        "w": 6,
+        "w": 4,
         "h": 5
       },
       "datasource": {
@@ -194,8 +194,9 @@
       },
       "options": {
         "colorMode": "background",
-        "graphMode": "area",
+        "graphMode": "none",
         "textMode": "value",
+        "justifyMode": "center",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -211,19 +212,19 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1 - (1 - (sum(rate(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\", status_code!~\"5..\"}[$__range])) / sum(rate(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\"}[$__range])))) / (1 - 0.999)"
+          "expr": "1 - (1 - (((sum(increase(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\", status_code!~\"5..\"}[24h])) / sum(increase(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\"}[24h]))) > -1 or vector(1)) * scalar(avg_over_time(up{job=\"service-c-order\"}[24h])))) / (1 - 0.999)"
         }
       ]
     },
     {
-      "id": 104,
+      "id": 105,
       "type": "stat",
-      "title": "Trafic checkout",
-      "description": "",
+      "title": "Statut de C",
+      "description": "1 = Prometheus arrive à lire /metrics de C (processus vivant), 0 = C arrêté ou planté. Une alerte Grafana se déclenche après 30 s à 0.",
       "gridPos": {
-        "x": 18,
+        "x": 14,
         "y": 1,
-        "w": 6,
+        "w": 3,
         "h": 5
       },
       "datasource": {
@@ -232,24 +233,46 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
-          "decimals": 2,
+          "unit": "none",
+          "decimals": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "blue",
+                "color": "red",
                 "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
               }
             ]
-          }
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
         "colorMode": "background",
-        "graphMode": "area",
+        "graphMode": "none",
         "textMode": "value",
+        "justifyMode": "center",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -265,7 +288,129 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_requests_total{job=\"service-c-order\", route=\"/orders/checkout\"}[5m]))"
+          "expr": "up{job=\"service-c-order\"}"
+        }
+      ]
+    },
+    {
+      "id": 106,
+      "type": "stat",
+      "title": "Indisponibilité (période)",
+      "description": "Durée pendant laquelle C n'a pas répondu à Prometheus sur la période affichée.",
+      "gridPos": {
+        "x": 17,
+        "y": 1,
+        "w": 3,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - avg_over_time(up{job=\"service-c-order\"}[$__range])) * $__range_s"
+        }
+      ]
+    },
+    {
+      "id": 107,
+      "type": "stat",
+      "title": "Redémarrages (période)",
+      "description": "Nombre de redémarrages de C sur la période (changement de process_start_time_seconds). Un crash suivi d'une relance automatique apparaît ici.",
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 3
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "changes(max(process_start_time_seconds{job=\"service-c-order\"})[$__range:15s]) or vector(0)"
         }
       ]
     },
@@ -285,7 +430,7 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "Rate - requêtes par seconde (par route)",
+      "title": "Rate - requêtes/s par route",
       "gridPos": {
         "x": 0,
         "y": 7,
@@ -309,7 +454,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (route) (rate(http_requests_total{job=\"service-c-order\"}[1m]))",
+          "expr": "sum by (route) (rate(http_requests_total{job=\"service-c-order\", route!~\"/healthz|/readyz|/metrics\"}[1m]))",
           "legendFormat": "{{route}}"
         }
       ]
@@ -317,7 +462,8 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "Errors - réponses non-2xx par seconde (par code)",
+      "title": "Errors - % en erreur (5xx pannes / 4xx refus)",
+      "description": "5xx = pannes (C ou une dépendance). 4xx = refus métier normaux (jeton, stock, paiement refusé, requête invalide).",
       "gridPos": {
         "x": 8,
         "y": 7,
@@ -330,9 +476,53 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps"
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx (pannes)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "4xx (refus métier)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       },
       "targets": [
         {
@@ -341,15 +531,24 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (status_code) (rate(http_requests_total{job=\"service-c-order\", status_code!~\"2..\"}[1m]))",
-          "legendFormat": "{{status_code}}"
+          "expr": "clamp_max((sum(rate(http_requests_total{job=\"service-c-order\", route!~\"/healthz|/readyz|/metrics\", status_code=~\"5..\"}[2m])) or vector(0)) / sum(rate(http_requests_total{job=\"service-c-order\", route!~\"/healthz|/readyz|/metrics\"}[2m])), 1)",
+          "legendFormat": "5xx (pannes)"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "clamp_max((sum(rate(http_requests_total{job=\"service-c-order\", route!~\"/healthz|/readyz|/metrics\", status_code=~\"4..\"}[2m])) or vector(0)) / sum(rate(http_requests_total{job=\"service-c-order\", route!~\"/healthz|/readyz|/metrics\"}[2m])), 1)",
+          "legendFormat": "4xx (refus métier)"
         }
       ]
     },
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Duration - p95 de la latence (checkout)",
+      "title": "Duration - p95 checkout",
       "gridPos": {
         "x": 16,
         "y": 7,
@@ -397,12 +596,260 @@
       ]
     },
     {
+      "id": 400,
+      "type": "row",
+      "title": "3. Dépendances - qui casse dans la saga ?",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 401,
+      "type": "stat",
+      "title": "Dépendances joignables",
+      "description": "Sonde /healthz de A, B et D faite par C toutes les 10 s (métrique checkout_dependency_up).",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 5,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (dependency) (checkout_dependency_up{job=\"service-c-order\"})",
+          "legendFormat": "{{dependency}}"
+        }
+      ]
+    },
+    {
+      "id": 402,
+      "type": "timeseries",
+      "title": "Appels de C en erreur, par dépendance et cause",
+      "description": "http_client_request_duration (instrumentation undici) : server_address = service appelé, error_type = cause (TIMEOUT, ENOTFOUND, EAI_AGAIN, code HTTP…). Les 4xx (refus métier, ex. 401 de A pour un jeton expiré) sont exclues.",
+      "gridPos": {
+        "x": 5,
+        "y": 16,
+        "w": 7,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (server_address, error_type) (rate(http_client_request_duration_count{job=\"service-c-order\", error_type!=\"\", error_type!~\"4..\"}[1m]))",
+          "legendFormat": "{{server_address}} · {{error_type}}"
+        }
+      ]
+    },
+    {
+      "id": 403,
+      "type": "timeseries",
+      "title": "Latence p95 par dépendance",
+      "description": "Temps de réponse vu par C pour chaque appel sortant (A, B, D).",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 7,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, server_address) (rate(http_client_request_duration_bucket{job=\"service-c-order\"}[1m])))",
+          "legendFormat": "{{server_address}}"
+        }
+      ]
+    },
+    {
+      "id": 404,
+      "type": "stat",
+      "title": "Compensations (période)",
+      "description": "Stock rendu à B après un échec de la saga (released) ou rendu impossible (failed : stock bloqué, à traiter).",
+      "gridPos": {
+        "x": 19,
+        "y": 16,
+        "w": 5,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (result) (increase(saga_compensations_total{job=\"service-c-order\"}[$__range]))",
+          "legendFormat": "{{result}}"
+        }
+      ]
+    },
+    {
+      "id": 500,
+      "type": "row",
+      "title": "4. Logs et traces - pourquoi ça a échoué ?",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
       "id": 4,
       "type": "logs",
       "title": "Logs (cliquer sur une ligne puis View trace in Jaeger)",
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 24,
         "w": 12,
         "h": 12
       },
@@ -424,7 +871,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{service_name=\"service-c-order\"} | line_format `{\"level\":\"{{.severity_text}}\",\"msg\":\"{{__line__}}\",\"order_id\":\"{{.order_id}}\",\"status_code\":\"{{.status_code}}\",\"reason\":\"{{.reason}}\",\"trace_id\":\"{{.trace_id}}\"}`"
+          "expr": "{service_name=\"service-c-order\"} | line_format `{\"level\":\"{{.severity_text}}\",\"msg\":\"{{__line__}}\",\"order_id\":\"{{.order_id}}\",\"user_id\":\"{{.user_id}}\",\"status_code\":\"{{.status_code}}\",\"reason\":\"{{.reason}}\",\"downstream\":\"{{.downstream}}\",\"error_type\":\"{{.error_type}}\",\"trace_id\":\"{{.trace_id}}\"}`"
         }
       ]
     },
@@ -434,7 +881,7 @@
       "title": "Traces des checkouts (cliquer sur un Trace ID)",
       "gridPos": {
         "x": 12,
-        "y": 15,
+        "y": 24,
         "w": 12,
         "h": 12
       },
@@ -459,11 +906,11 @@
     {
       "id": 300,
       "type": "row",
-      "title": "3. USE - est-ce que la machine tient ?",
+      "title": "5. USE - est-ce que la machine tient ?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 36,
         "w": 24,
         "h": 1
       },
@@ -475,7 +922,7 @@
       "title": "CPU du processus",
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 37,
         "w": 6,
         "h": 7
       },
@@ -507,7 +954,7 @@
       "title": "Mémoire du processus",
       "gridPos": {
         "x": 6,
-        "y": 28,
+        "y": 37,
         "w": 6,
         "h": 7
       },
@@ -539,7 +986,7 @@
       "title": "Saturation : retard boucle d'événements (p99)",
       "gridPos": {
         "x": 12,
-        "y": 28,
+        "y": 37,
         "w": 6,
         "h": 7
       },
@@ -571,7 +1018,7 @@
       "title": "Utilisation de la boucle d'événements",
       "gridPos": {
         "x": 18,
-        "y": 28,
+        "y": 37,
         "w": 6,
         "h": 7
       },
@@ -596,6 +1043,21 @@
           "legendFormat": "utilization"
         }
       ]
+    }
+  ],
+  "links": [
+    {
+      "title": "Vue squad",
+      "type": "link",
+      "url": "/d/squad-executive",
+      "keepTime": true,
+      "icon": "dashboard"
+    },
+    {
+      "title": "Alertes",
+      "type": "link",
+      "url": "/alerting/list",
+      "icon": "bell"
     }
   ]
 }

@@ -7,6 +7,7 @@ services:
       context: ./services/service-a-auth
       dockerfile: Dockerfile
     container_name: cloudstore-service-a
+    restart: unless-stopped   # relance automatique après un crash (review du service C)
     ports:
       - "8081:8081"
     environment:
@@ -26,6 +27,7 @@ services:
       context: ./services/service-b-catalog
       dockerfile: Dockerfile
     container_name: cloudstore-service-b
+    restart: unless-stopped   # relance automatique après un crash (review du service C)
     ports:
       - "8082:8082"
     environment:
@@ -45,6 +47,7 @@ services:
       context: ./services/service-c-order
       dockerfile: Dockerfile
     container_name: cloudstore-service-c
+    restart: unless-stopped   # relance automatique après un crash (review du service C)
     ports:
       - "8083:8083"
     environment:
@@ -61,7 +64,8 @@ services:
     networks:
       - cloudstore-net
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8083/healthz"]
+      # /readyz vérifie aussi A, B et D : C passe "unhealthy" si le checkout ne peut pas aboutir
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8083/readyz"]
       interval: 10s
       timeout: 3s
       retries: 3
@@ -71,6 +75,7 @@ services:
       context: ./services/service-d-payment
       dockerfile: Dockerfile
     container_name: cloudstore-service-d
+    restart: unless-stopped   # relance automatique après un crash (review du service C)
     ports:
       - "8084:8084"
     environment:
@@ -145,6 +150,7 @@ services:
     volumes:
       - ./observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
       - ./observability/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./observability/grafana/provisioning/alerting:/etc/grafana/provisioning/alerting:ro
     depends_on:
       - prometheus
       - jaeger
