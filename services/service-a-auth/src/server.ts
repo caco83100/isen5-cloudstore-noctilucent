@@ -39,6 +39,29 @@ const loginCounter = meter.createCounter('auth_login_total', { description: 'Log
 //   result = valid | token_missing | token_expired | token_invalid | token_not_active
 const verifyCounter = meter.createCounter('auth_token_verify_total', { description: 'Token verifications, by result' });
 
+// Initialisation à 0 des séries connues.
+// Un compteur Prometheus n'existe qu'à sa première incrémentation : il apparaît directement à 1,
+// et rate() n'y voit aucune hausse. Sans cette initialisation, le PREMIER refus de chaque type
+// après un démarrage de A serait invisible sur le dashboard (courbes à 0).
+// Les attributs doivent être identiques à ceux du middleware (status_code en nombre).
+for (const result of ['success', 'missing_credentials', 'invalid_field_types', 'field_too_long', 'invalid_credentials']) {
+  loginCounter.add(0, { result });
+}
+for (const result of ['valid', 'token_missing', 'token_expired', 'token_invalid', 'token_not_active']) {
+  verifyCounter.add(0, { result });
+}
+const KNOWN_REFUSALS: Array<[method: string, route: string, status_code: number]> = [
+  ['POST', '/auth/login', 400], // champs manquants, mauvais types, trop longs, JSON malformé
+  ['POST', '/auth/login', 401], // identifiants invalides
+  ['POST', '/auth/login', 413], // corps > 10 Ko
+  ['GET', '/auth/verify', 401], // jeton absent, expiré ou invalide
+  ['GET', 'unmatched', 404], // route inconnue
+  ['POST', 'unmatched', 404],
+];
+for (const [method, route, status_code] of KNOWN_REFUSALS) {
+  requestCounter.add(0, { route, method, status_code });
+}
+
 // Spans internes (cascade Jaeger) : user store, signature et vérification du JWT
 const tracer = trace.getTracer(SERVICE_NAME);
 
