@@ -8,7 +8,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 4,
+  "version": 5,
   "refresh": "10s",
   "time": {
     "from": "now-30m",
@@ -31,7 +31,7 @@
     {
       "id": 101,
       "type": "gauge",
-      "title": "Disponibilité login (SLO 99,9 %)",
+      "title": "Dispo login (SLO 99,9 %)",
       "description": "Requêtes sans réponse 5xx sur POST /auth/login. Les réponses 4xx sont considérées disponibles.",
       "gridPos": {
         "x": 0,
@@ -94,7 +94,7 @@
     {
       "id": 102,
       "type": "gauge",
-      "title": "Disponibilité verify (SLO 99,9 %)",
+      "title": "Dispo verify (SLO 99,9 %)",
       "description": "Requêtes sans réponse 5xx sur GET /auth/verify. Les réponses 4xx sont considérées disponibles.",
       "gridPos": {
         "x": 6,
@@ -157,7 +157,7 @@
     {
       "id": 103,
       "type": "gauge",
-      "title": "Login sous 100 ms (SLO 95 %)",
+      "title": "Login < 100 ms (SLO 95 %)",
       "description": "Part des POST /auth/login terminés en 100 ms ou moins.",
       "gridPos": {
         "x": 12,
@@ -220,7 +220,7 @@
     {
       "id": 104,
       "type": "gauge",
-      "title": "Verify sous 100 ms (SLO 95 %)",
+      "title": "Verify < 100 ms (SLO 95 %)",
       "description": "Part des GET /auth/verify terminés en 100 ms ou moins.",
       "gridPos": {
         "x": 18,
@@ -498,7 +498,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (route) (rate(http_requests_total{job=\"service-a-auth\", route=~\"/auth/login|/auth/verify\"}[1m]))",
+          "expr": "sum by (route) (rate(http_requests_total{job=\"service-a-auth\", route=~\"/auth/login|/auth/verify|unmatched\"}[1m]))",
           "legendFormat": "{{route}}"
         }
       ]
@@ -506,8 +506,8 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "Taux de réponses 5xx",
-      "description": "Les réponses 5xx indiquent une erreur serveur ; les refus 4xx sont suivis séparément.",
+      "title": "Taux de réponses 5xx (%)",
+      "description": "Part (%) des requêtes qui ont reçu une réponse 5xx (erreur serveur), par route. 0 % = aucune panne : le panneau affiche 0 et non « No data ». Les refus 4xx sont suivis séparément dans le panneau suivant.",
       "gridPos": {
         "x": 6,
         "y": 11,
@@ -537,6 +537,11 @@
                 "value": 0.01
               }
             ]
+          },
+          "decimals": 1,
+          "min": 0,
+          "custom": {
+            "axisSoftMax": 0.05
           }
         },
         "overrides": []
@@ -548,7 +553,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (route) (rate(http_requests_total{job=\"service-a-auth\", route=~\"/auth/login|/auth/verify\", status_code=~\"5..\"}[5m])) / sum by (route) (rate(http_requests_total{job=\"service-a-auth\", route=~\"/auth/login|/auth/verify\"}[5m]))",
+          "expr": "(sum by (route) (rate(http_requests_total{job=\"service-a-auth\", route=~\"/auth/login|/auth/verify\", status_code=~\"5..\"}[5m])) or sum by (route) (rate(http_requests_total{job=\"service-a-auth\", route=~\"/auth/login|/auth/verify\"}[5m])) * 0) / sum by (route) (rate(http_requests_total{job=\"service-a-auth\", route=~\"/auth/login|/auth/verify\"}[5m]))",
           "legendFormat": "{{route}}"
         }
       ]
@@ -556,8 +561,8 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Refus client 4xx par seconde",
-      "description": "Suivi des requêtes rejetées, par route et code HTTP. Ces réponses ne consomment pas le budget de disponibilité.",
+      "title": "Taux de refus client 4xx (%)",
+      "description": "Part (%) de l'ensemble des requêtes de A (login, verify, routes inconnues) qui ont été refusées, par route et code HTTP : 400 = requête mal formée, 401 = identifiants ou jeton refusés, 404 = route inconnue, 413 = corps trop gros. Ces réponses ne consomment pas le budget de disponibilité (seules les 5xx le font, voir le panneau précédent).",
       "gridPos": {
         "x": 12,
         "y": 11,
@@ -570,7 +575,16 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps"
+          "unit": "percentunit",
+          "decimals": 1,
+          "min": 0,
+          "custom": {
+            "axisSoftMax": 0.05
+          },
+          "color": {
+            "mode": "shades",
+            "fixedColor": "orange"
+          }
         },
         "overrides": []
       },
@@ -581,7 +595,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (route, status_code) (rate(http_requests_total{job=\"service-a-auth\", route=~\"/auth/login|/auth/verify\", status_code=~\"4..\"}[1m]))",
+          "expr": "sum by (route, status_code) (rate(http_requests_total{job=\"service-a-auth\", route=~\"/auth/login|/auth/verify|unmatched\", status_code=~\"4..\"}[1m])) / scalar(sum(rate(http_requests_total{job=\"service-a-auth\", route=~\"/auth/login|/auth/verify|unmatched\"}[1m])))",
           "legendFormat": "{{route}} {{status_code}}"
         }
       ]
@@ -621,7 +635,7 @@
     {
       "id": 5,
       "type": "logs",
-      "title": "Logs du service A",
+      "title": "Logs WARN / ERROR - cliquer sur une ligne puis View trace in Jaeger",
       "gridPos": {
         "x": 0,
         "y": 19,
@@ -646,14 +660,14 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{service_name=\"service-a-auth\"}"
+          "expr": "{service_name=\"service-a-auth\"} | severity_text=~\"WARN|ERROR\" | line_format `{\"level\":\"{{.severity_text}}\",\"msg\":\"{{__line__}}\",\"route\":\"{{.route}}\",\"status_code\":\"{{.status_code}}\",\"reason\":\"{{.reason}}\",\"user_id\":\"{{.user_id}}\",\"trace_id\":\"{{.trace_id}}\"}`"
         }
       ]
     },
     {
       "id": 6,
       "type": "table",
-      "title": "Traces récentes du service A",
+      "title": "Traces passant par A (nom = span racine)",
       "gridPos": {
         "x": 12,
         "y": 19,
@@ -675,16 +689,331 @@
           "service": "service-a-auth",
           "limit": 20
         }
+      ],
+      "description": "Traces Jaeger contenant au moins un span de service-a-auth. Le nom affiché est celui du span racine : pour le trafic du checkout, c'est donc service-c-order: POST /orders/checkout (C appelle A pour vérifier le jeton). Les sondes /metrics et /healthz ne sont pas tracées."
+    },
+    {
+      "id": 250,
+      "type": "row",
+      "title": "3. Authentification - qui est refusé, et pourquoi ?",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Tentatives de login par résultat",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 9,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "success"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "invalid_credentials"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "missing_credentials"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "invalid_field_types"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "field_too_long"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (result) (rate(auth_login_total{job=\"service-a-auth\"}[1m]))",
+          "legendFormat": "{{result}}"
+        }
+      ],
+      "description": "Métrique métier auth_login_total. success = connexion réussie ; invalid_credentials = mauvais couple identifiant/mot de passe (401) ; missing_credentials, invalid_field_types, field_too_long = requêtes mal formées (400). Une montée de invalid_credentials signale une tentative de force brute."
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Vérifications de jeton par résultat",
+      "gridPos": {
+        "x": 9,
+        "y": 32,
+        "w": 9,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "valid"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "token_expired"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "token_missing"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "token_not_active"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "token_invalid"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (result) (rate(auth_token_verify_total{job=\"service-a-auth\"}[1m]))",
+          "legendFormat": "{{result}}"
+        }
+      ],
+      "description": "Métrique métier auth_token_verify_total. valid = jeton accepté ; token_expired = jeton expiré ; token_invalid = signature fausse ou jeton mal formé ; token_missing = en-tête Authorization absent ou invalide (401)."
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Service A joignable",
+      "description": "Prometheus arrive-t-il à lire /metrics de A ? DOWN = conteneur arrêté ou planté : dans ce cas les jauges SLO ci-dessus ne bougent plus.",
+      "gridPos": {
+        "x": 18,
+        "y": 32,
+        "w": 6,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 3,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "noValue": "DOWN"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "up{job=\"service-a-auth\"}",
+          "legendFormat": ""
+        }
       ]
     },
     {
       "id": 300,
       "type": "row",
-      "title": "3. Ressources - processus Node.js",
+      "title": "4. Ressources - processus Node.js",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 40,
         "w": 24,
         "h": 1
       },
@@ -696,7 +1025,7 @@
       "title": "CPU du processus",
       "gridPos": {
         "x": 0,
-        "y": 32,
+        "y": 41,
         "w": 12,
         "h": 7
       },
@@ -717,8 +1046,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (process_cpu_state) (process_cpu_utilization{job=\"service-a-auth\"})",
-          "legendFormat": "{{process_cpu_state}}"
+          "expr": "sum(process_cpu_utilization{job=\"service-a-auth\"})",
+          "legendFormat": "CPU (user + system)"
         }
       ]
     },
@@ -728,7 +1057,7 @@
       "title": "Mémoire du processus",
       "gridPos": {
         "x": 12,
-        "y": 32,
+        "y": 41,
         "w": 12,
         "h": 7
       },
