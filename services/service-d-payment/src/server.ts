@@ -16,8 +16,8 @@ const tracer = trace.getTracer(SERVICE_NAME); // Avec ça je vais pouvoir créer
 // ==============================
 // Mes paramètres de simulation :
 // ==============================
-const PAYMENT_LATENCY_MS = 0;//800; // On fixe une latence arbitraire de 800ms.
-const PAYMENT_DECLINE_RATE = 0;//0.1;
+const PAYMENT_LATENCY_MS = 800; // On fixe une latence arbitraire de 800ms.
+const PAYMENT_DECLINE_RATE = 0.3;
 
 // ===================================
 // Début de ma fonciton pour les logs.
@@ -100,7 +100,8 @@ const httpRequestDuration = meter.createHistogram(
 
 const httpErrors = meter.createCounter('http_errors', {
   description: 'Nombre total de requêtes HTTP en erreur',
-  unit: '{error}',});
+  unit: '{error}',
+});
 
 // Ici on a notre fonction qui va définir le comportement [du service ?] pour chaque traitement de requêtes.
 app.use((req: Request, res: Response, next) => {
@@ -128,7 +129,7 @@ app.use((req: Request, res: Response, next) => {
 
     httpRequests.add(1, attributes);  // Nombre total de requêtes.
 
-    if(res.statusCode >= 400){
+    if (res.statusCode >= 400) {
       httpErrors.add(1, attributes);
     }
 
@@ -189,7 +190,7 @@ app.post(
           typeof body !== 'object' ||
           Array.isArray(body)
         ) {
-          log('warn', 'Request Rejected', {reason: 'Request body must be a JSON object.',status_code: 400,});
+          log('warn', 'Request Rejected', { reason: 'Request body must be a JSON object.', status_code: 400, });
           return res.status(400).json({
             error: 'Bad Request',
             message: 'Request body must be a JSON object.',
@@ -204,7 +205,7 @@ app.post(
           typeof idempotency_key !== 'string' ||
           idempotency_key.trim().length === 0
         ) {
-          log('warn', 'Payment request rejected', {reason: 'idempotency_key is required',status_code: 400,});
+          log('warn', 'Payment request rejected', { reason: 'idempotency_key is required', status_code: 400, });
           return res.status(400).json({
             error: 'Bad Request',
             message: 'idempotency_key is required.',
@@ -217,7 +218,7 @@ app.post(
           typeof order_id !== 'string' ||
           order_id.trim().length === 0
         ) {
-          log('warn', 'Payment request rejected', {reason: 'order_id is required',status_code: 400,});
+          log('warn', 'Payment request rejected', { reason: 'order_id is required', status_code: 400, });
           return res.status(400).json({
             error: 'Bad Request',
             message: 'order_id is required.',
@@ -231,7 +232,7 @@ app.post(
           !Number.isSafeInteger(amount_cents) ||
           amount_cents <= 0
         ) {
-          log('warn', 'Payment request rejected', {reason: 'amount_cents must be a positive safe integer.',status_code: 400,});
+          log('warn', 'Payment request rejected', { reason: 'amount_cents must be a positive safe integer.', status_code: 400, });
           return res.status(400).json({
             error: 'Bad Request',
             message: 'amount_cents must be a positive safe integer.',
@@ -244,7 +245,22 @@ app.post(
         span.setAttribute('payment.amount_cents', amount_cents);
 
         // Vérification de l'idempotence.
-        const existingPayment = idempotencyStore.get(idempotency_key);
+        const existingPayment = await tracer.startActiveSpan(
+          'idempotency_store.lookup',
+          async (span) => {
+            try {
+              return idempotencyStore.get(idempotency_key);
+            } catch (error) {
+              span.recordException(
+                error instanceof Error ? error : new Error(String(error))
+              );
+              span.setStatus({ code: SpanStatusCode.ERROR });
+              throw error;
+            } finally {
+              span.end();
+            }
+          }
+        );
 
         if (existingPayment) {
           // #LOG_JSON
@@ -292,7 +308,22 @@ app.post(
         }
 
         // Mémorisation de la réponse.
-        idempotencyStore.set(idempotency_key, paymentResponse);
+        await tracer.startActiveSpan(
+          'idempotency_store.write',
+          async (span) => {
+            try {
+              idempotencyStore.set(idempotency_key, paymentResponse);
+            } catch (error) {
+              span.recordException(
+                error instanceof Error ? error : new Error(String(error))
+              );
+              span.setStatus({ code: SpanStatusCode.ERROR });
+              throw error;
+            } finally {
+              span.end();
+            }
+          }
+        );
         // #LOG_JSON
         log(
           paymentResponse.status === 'SUCCESS' ? 'info' : 'warn',
@@ -325,7 +356,7 @@ app.post(
           code: SpanStatusCode.ERROR,
         });
 
-        log('error', 'Internal Server Error', {reason: 'An unexpected error occurred while processing payment.',status_code: 400,});
+        log('error', 'Internal Server Error', { reason: 'An unexpected error occurred while processing payment.', status_code: 400, });
         return res.status(500).json({
           error: 'Internal Server Error',
           message: 'An unexpected error occurred while processing payment.',
