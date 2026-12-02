@@ -19,7 +19,7 @@ const requestDuration = meter.createHistogram('http_request_duration_seconds', {
   description: 'Duration of HTTP requests in seconds',
   unit: 's',
   // Buckets en secondes (les buckets par défaut d'OTel sont prévus pour des millisecondes)
-  advice: { explicitBucketBoundaries: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5] },
+  advice: { explicitBucketBoundaries: [0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.3, 0.5, 1, 2.5, 5] },
 });
 
 // Spans internes (cascade Jaeger) : user store, signature et vérification du JWT
