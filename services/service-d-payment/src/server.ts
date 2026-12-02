@@ -118,7 +118,7 @@ app.use((req: Request, res: Response, next) => {
 
     // À la fin de la requête, Express a normalement
     // résolu la route et fixé le statut HTTP.
-    const route = req.route?.path ?? req.path;
+    const route = req.route?.path ?? 'unmatched';
 
     const attributes = {
       method: req.method,
