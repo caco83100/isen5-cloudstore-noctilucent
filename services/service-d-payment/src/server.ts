@@ -181,6 +181,31 @@ app.post(
     res: Response<ChargeResponse | ErrorResponse>
   ) => {
     return tracer.startActiveSpan('payment.process', async (span) => {
+      // Fonction pour centraliser les refus.
+      const rejectValidation = (reason: string) => {
+        // Indiquer que le traitement du paiement a échoué.
+        span.setStatus({
+          code: SpanStatusCode.ERROR,
+          message: reason,
+        });
+
+        // Ajouter des informations consultables dans Jaeger.
+        span.setAttribute('error.type', 'validation_error');
+        span.setAttribute('validation.reason', reason);
+        span.setAttribute('http.response.status_code', 400);
+
+        // Envoyer également un log dans Loki.
+        log('warn', 'Payment request rejected', {
+          reason,
+          status_code: 400,
+        });
+
+        return res.status(400).json({
+          error: 'Bad Request',
+          message: reason,
+          status_code: 400,
+        });
+      };
       try {
         // On vérifie que le corps de la requête est correctement structuré.
         const body: unknown = req.body;
@@ -191,26 +216,26 @@ app.post(
           Array.isArray(body)
         ) {
           log('warn', 'Request Rejected', { reason: 'Request body must be a JSON object.', status_code: 400, });
-          return res.status(400).json({
-            error: 'Bad Request',
-            message: 'Request body must be a JSON object.',
-            status_code: 400,
-          });
+          return rejectValidation('Request body must be a JSON object');
+          //return res.status(400).json({
+          //  error: 'Bad Request',
+          //  message: 'Request body must be a JSON object.',
+          //  status_code: 400,
+          //});
         }
 
         const { order_id, amount_cents, idempotency_key } = body as Partial<ChargeRequest>;
+
+
+        const missingFields: string[] = [];
+        const validationErrors: string[] = [];
 
         // Vérification de la clé d'idempotence.
         if (
           typeof idempotency_key !== 'string' ||
           idempotency_key.trim().length === 0
         ) {
-          log('warn', 'Payment request rejected', { reason: 'idempotency_key is required', status_code: 400, });
-          return res.status(400).json({
-            error: 'Bad Request',
-            message: 'idempotency_key is required.',
-            status_code: 400,
-          });
+          missingFields.push('idempotency_key');
         }
 
         // Vérification de l'identifiant de commande.
@@ -218,12 +243,7 @@ app.post(
           typeof order_id !== 'string' ||
           order_id.trim().length === 0
         ) {
-          log('warn', 'Payment request rejected', { reason: 'order_id is required', status_code: 400, });
-          return res.status(400).json({
-            error: 'Bad Request',
-            message: 'order_id is required.',
-            status_code: 400,
-          });
+          missingFields.push('order_id');
         }
 
         // Vérification du montant.
@@ -232,14 +252,34 @@ app.post(
           !Number.isSafeInteger(amount_cents) ||
           amount_cents <= 0
         ) {
-          log('warn', 'Payment request rejected', { reason: 'amount_cents must be a positive safe integer.', status_code: 400, });
-          return res.status(400).json({
-            error: 'Bad Request',
-            message: 'amount_cents must be a positive safe integer.',
-            status_code: 400,
-          });
+          validationErrors.push(
+            'amount_cents must be a positive safe integer'
+          );
         }
 
+        if (missingFields.length > 0 || validationErrors.length > 0) {
+          const reason = [
+            ...(missingFields.length > 0
+              ? [`Missing fields: ${missingFields.join(', ')}`]
+              : []),
+            ...validationErrors,
+          ].join('; ');
+
+          span.setAttribute(
+            'validation.missing_fields',
+            missingFields.join(',')
+          );
+
+          return rejectValidation(reason);
+        }
+
+        if (
+          typeof order_id !== 'string' ||
+          typeof idempotency_key !== 'string' ||
+          typeof amount_cents !== 'number'
+        ) {
+          throw new Error('Unexpected invalid payment data');
+        }
         // Ajout d'informations métier au span.
         span.setAttribute('payment.order_id', order_id);
         span.setAttribute('payment.amount_cents', amount_cents);
