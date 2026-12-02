@@ -1,51 +1,50 @@
 {
-  "uid": "service-d-overview",
-  "title": "Service D - Payment (monitoring)",
-  "tags": [
-    "cloudstore",
-    "service-d"
-  ],
-  "timezone": "browser",
-  "schemaVersion": 39,
-  "version": 1,
-  "refresh": "10s",
-  "time": {
-    "from": "now-30m",
-    "to": "now"
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
   },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "links": [],
   "panels": [
     {
-      "id": 100,
-      "type": "row",
-      "title": "1. SLO - Est-ce que je tiens mes objectifs ?",
       "collapsed": false,
       "gridPos": {
-        "x": 0,
-        "y": 0,
+        "h": 1,
         "w": 24,
-        "h": 1
+        "x": 0,
+        "y": 0
       },
-      "panels": []
+      "id": 100,
+      "panels": [],
+      "title": "1. SLO - Est-ce que je tiens mes objectifs ?",
+      "type": "row"
     },
     {
-      "id": 101,
-      "type": "gauge",
-      "title": "SLO 1 - Dispo. paie. (SLO 99,9 %)",
-      "description": "SLI = % de POST /payments/charge sans erreur 5xx sur la période. Les 402 (paiement refusé par le prestataire simulé) et 400 (requête invalide) sont des refus métier normaux, non comptés comme pannes. Même cible que C et B (SLO 99,9 % / SLA 99,5 %, cf. cours).",
-      "gridPos": {
-        "x": 0,
-        "y": 1,
-        "w": 6,
-        "h": 5
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "SLI = % de POST /payments/charge sans erreur 5xx sur la période. Les 402 (paiement refusé par le prestataire simulé) et 400 (requête invalide) sont des refus métier normaux, non comptés comme pannes. Même cible que C et B (SLO 99,9 % / SLA 99,5 %, cf. cours).",
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
           "decimals": 2,
+          "mappings": [],
+          "max": 1,
+          "min": 0.99,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -63,12 +62,21 @@
               }
             ]
           },
-          "min": 0.99,
-          "max": 1
+          "unit": "percentunit"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 1
+      },
+      "id": 101,
       "options": {
+        "minVizHeight": 75,
+        "minVizWidth": 75,
+        "orientation": "auto",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -76,39 +84,38 @@
           "fields": "",
           "values": false
         },
+        "showThresholdLabels": false,
         "showThresholdMarkers": true,
-        "showThresholdLabels": false
+        "sizing": "auto"
       },
+      "pluginVersion": "11.1.0",
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_requests_total{job=\"service-d-payment\", http_route=\"/payments/charge\", http_response_status_code!~\"5..\"}[$__range])) / sum(rate(http_requests_total{job=\"service-d-payment\", http_route=\"/payments/charge\"}[$__range]))"
+          "editorMode": "code",
+          "expr": "sum(rate(http_requests_total{job=\"service-d-payment\", route=\"/payments/charge\", status_code!~\"5..\"}[$__range])) / sum(rate(http_requests_total{job=\"service-d-payment\", route=\"/payments/charge\"}[$__range]))",
+          "range": true,
+          "refId": "A"
         }
-      ]
+      ],
+      "title": "SLO 1 - Dispo. paie. (SLO 99,9 %)",
+      "type": "gauge"
     },
     {
-      "id": 102,
-      "type": "gauge",
-      "title": "SLO 2 - Lat. paie. < 300 ms (SLO 99,5 %)",
-      "description": "SLI = % de POST /payments/charge répondus en moins de 300 ms (SLO choisi par Malo, README de D). Avec la latence simulée à 800 ms (PAYMENT_LATENCY_MS), cette jauge passe au rouge.",
-      "gridPos": {
-        "x": 6,
-        "y": 1,
-        "w": 6,
-        "h": 5
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "SLI = % de POST /payments/charge répondus en moins de 300 ms (SLO choisi par Malo, README de D). Avec la latence simulée à 800 ms (PAYMENT_LATENCY_MS), cette jauge passe au rouge.",
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
           "decimals": 2,
+          "mappings": [],
+          "max": 1,
+          "min": 0.95,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -126,12 +133,21 @@
               }
             ]
           },
-          "min": 0.95,
-          "max": 1
+          "unit": "percentunit"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 1
+      },
+      "id": 102,
       "options": {
+        "minVizHeight": 75,
+        "minVizWidth": 75,
+        "orientation": "auto",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -139,39 +155,38 @@
           "fields": "",
           "values": false
         },
+        "showThresholdLabels": false,
         "showThresholdMarkers": true,
-        "showThresholdLabels": false
+        "sizing": "auto"
       },
+      "pluginVersion": "11.1.0",
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_request_duration_bucket{job=\"service-d-payment\", http_route=\"/payments/charge\", le=\"0.3\"}[$__range])) / sum(rate(http_request_duration_count{job=\"service-d-payment\", http_route=\"/payments/charge\"}[$__range]))"
+          "editorMode": "code",
+          "expr": "sum(rate(http_request_duration_bucket{job=\"service-d-payment\", route=\"/payments/charge\", le=\"0.3\"}[$__range])) / sum(rate(http_request_duration_count{job=\"service-d-payment\", route=\"/payments/charge\"}[$__range]))",
+          "range": true,
+          "refId": "A"
         }
-      ]
+      ],
+      "title": "SLO 2 - Lat. paie. < 300 ms (SLO 99,5 %)",
+      "type": "gauge"
     },
     {
-      "id": 103,
-      "type": "stat",
-      "title": "Budget d'erreur restant",
-      "description": "Part du 0,1 % d'échecs (5xx) autorisés par le SLO 1 qui n'est pas encore consommée. Seuils de l'Error Budget Policy du cours : > 20 % vert, 0-20 % orange, < 0 % (budget épuisé) rouge.",
-      "gridPos": {
-        "x": 12,
-        "y": 1,
-        "w": 6,
-        "h": 5
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "Part du 0,1 % d'échecs (5xx) autorisés par le SLO 1 qui n'est pas encore consommée. Seuils de l'Error Budget Policy du cours : > 20 % vert, 0-20 % orange, < 0 % (budget épuisé) rouge.",
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
           "decimals": 2,
+          "mappings": [],
+          "max": 1,
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -188,52 +203,61 @@
                 "value": 0.2
               }
             ]
-          }
+          },
+          "unit": "percentunit"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 1
+      },
+      "id": 103,
       "options": {
         "colorMode": "background",
         "graphMode": "area",
-        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
       },
+      "pluginVersion": "11.1.0",
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1 - (1 - (sum(rate(http_requests_total{job=\"service-d-payment\", http_route=\"/payments/charge\", http_response_status_code!~\"5..\"}[$__range])) / sum(rate(http_requests_total{job=\"service-d-payment\", http_route=\"/payments/charge\"}[$__range])))) / (1 - 0.999)"
+          "editorMode": "code",
+          "expr": "1 - (1 - (sum(rate(http_requests_total{job=\"service-d-payment\", route=\"/payments/charge\", status_code!~\"5..\"}[$__range])) / sum(rate(http_requests_total{job=\"service-d-payment\", route=\"/payments/charge\"}[$__range])))) / (1 - 0.999)",
+          "range": true,
+          "refId": "A"
         }
-      ]
+      ],
+      "title": "Budget d'erreur restant",
+      "type": "stat"
     },
     {
-      "id": 104,
-      "type": "stat",
-      "title": "Trafic paiement",
-      "description": "",
-      "gridPos": {
-        "x": 18,
-        "y": 1,
-        "w": 6,
-        "h": 5
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "",
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
           "decimals": 2,
+          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -242,128 +266,299 @@
                 "value": null
               }
             ]
-          }
+          },
+          "unit": "reqps"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 1
+      },
+      "id": 104,
       "options": {
         "colorMode": "background",
         "graphMode": "area",
-        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
       },
+      "pluginVersion": "11.1.0",
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_requests_total{job=\"service-d-payment\", http_route=\"/payments/charge\"}[5m]))"
+          "editorMode": "code",
+          "expr": "sum(rate(http_requests_total{job=\"service-d-payment\", route=\"/payments/charge\"}[5m]))",
+          "range": true,
+          "refId": "A"
         }
-      ]
+      ],
+      "title": "Trafic paiement",
+      "type": "stat"
     },
     {
-      "id": 200,
-      "type": "row",
-      "title": "2. RED - comment se comportent les requêtes ?",
       "collapsed": false,
       "gridPos": {
-        "x": 0,
-        "y": 6,
+        "h": 1,
         "w": 24,
-        "h": 1
+        "x": 0,
+        "y": 6
       },
-      "panels": []
+      "id": 200,
+      "panels": [],
+      "title": "2. RED - comment se comportent les requêtes ?",
+      "type": "row"
     },
     {
-      "id": 1,
-      "type": "timeseries",
-      "title": "Rate - paiements par seconde (par code)",
-      "gridPos": {
-        "x": 0,
-        "y": 7,
-        "w": 8,
-        "h": 8
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "fieldConfig": {
         "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
           "unit": "reqps"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 7
+      },
+      "id": 1,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (http_response_status_code) (rate(http_requests_total{job=\"service-d-payment\", http_route=\"/payments/charge\"}[1m]))",
-          "legendFormat": "{{http_response_status_code}}"
+          "editorMode": "code",
+          "expr": "sum by (http_response_status_code) (rate(http_requests_total{job=\"service-d-payment\", route=\"/payments/charge\"}[1m]))",
+          "legendFormat": "{{http_response_status_code}}",
+          "range": true,
+          "refId": "A"
         }
-      ]
+      ],
+      "title": "Rate - paiements par seconde (par code)",
+      "type": "timeseries"
     },
     {
-      "id": 2,
-      "type": "timeseries",
-      "title": "Errors - % de réponses en erreur 4xx / 5xx (par code)",
-      "gridPos": {
-        "x": 8,
-        "y": 7,
-        "w": 8,
-        "h": 8
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "402 = paiement refusé (refus métier, PAYMENT_DECLINE_RATE). 400 = requête invalide. 5xx = panne de D (compte dans le SLO).",
       "fieldConfig": {
         "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
           "unit": "percentunit"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 7
+      },
+      "id": 2,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (http_response_status_code) (rate(http_requests_total{job=\"service-d-payment\", http_response_status_code=~\"4..|5..\"}[1m])) / scalar(sum(rate(http_requests_total{job=\"service-d-payment\", http_route=\"/payments/charge\"}[1m])))",
-          "legendFormat": "{{http_response_status_code}}"
+          "editorMode": "code",
+          "expr": "sum by (status_code) (rate(http_requests_total{job=\"service-d-payment\", status_code=~\"4..|5..\"}[1m])) / scalar(sum(rate(http_requests_total{job=\"service-d-payment\", route=\"/payments/charge\"}[1m])))",
+          "legendFormat": "{{http_response_status_code}}",
+          "range": true,
+          "refId": "A"
         }
       ],
-      "description": "402 = paiement refusé (refus métier, PAYMENT_DECLINE_RATE). 400 = requête invalide. 5xx = panne de D (compte dans le SLO)."
+      "title": "Errors - % de réponses en erreur 4xx / 5xx (par code)",
+      "type": "timeseries"
     },
     {
-      "id": 3,
-      "type": "timeseries",
-      "title": "Duration - p95 de la latence (paiement)",
-      "gridPos": {
-        "x": 16,
-        "y": 7,
-        "w": 8,
-        "h": 8
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "Ligne rouge = seuil du SLO 2 (300 ms).",
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -377,227 +572,548 @@
               }
             ]
           },
-          "custom": {
-            "thresholdsStyle": {
-              "mode": "line"
-            }
-          }
+          "unit": "s"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 7
+      },
+      "id": 3,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_bucket{job=\"service-d-payment\", http_route=\"/payments/charge\"}[1m])))",
-          "legendFormat": "p95"
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_bucket{job=\"service-d-payment\", route=\"/payments/charge\"}[1m])))",
+          "legendFormat": "p95",
+          "range": true,
+          "refId": "A"
         }
       ],
-      "description": "Ligne rouge = seuil du SLO 2 (300 ms)."
+      "title": "Duration - p95 de la latence (paiement)",
+      "type": "timeseries"
     },
     {
-      "id": 4,
-      "type": "logs",
-      "title": "Logs (cliquer sur une ligne puis View trace in Jaeger)",
-      "gridPos": {
-        "x": 0,
-        "y": 15,
-        "w": 12,
-        "h": 12
-      },
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
+      "gridPos": {
+        "h": 12,
+        "w": 12,
+        "x": 0,
+        "y": 15
+      },
+      "id": 4,
       "options": {
-        "showTime": true,
-        "wrapLogMessage": true,
+        "dedupStrategy": "none",
         "enableLogDetails": true,
+        "prettifyLogMessage": true,
+        "showCommonLabels": false,
+        "showLabels": false,
+        "showTime": true,
         "sortOrder": "Descending",
-        "prettifyLogMessage": true
+        "wrapLogMessage": true
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{service_name=\"service-d-payment\"} | line_format `{\"level\":\"{{.severity_text}}\",\"msg\":\"{{__line__}}\",\"order_id\":\"{{.order_id}}\",\"payment_status\":\"{{.payment_status}}\",\"amount_cents\":\"{{.amount_cents}}\",\"http_status\":\"{{.http_status}}\",\"trace_id\":\"{{.trace_id}}\"}`"
+          "editorMode": "code",
+          "expr": "{service_name=\"service-d-payment\"} | line_format `{\"level\":\"{{.severity_text}}\",\"msg\":\"{{__line__}}\",\"order_id\":\"{{.order_id}}\",\"payment_status\":\"{{.payment_status}}\",\"amount_cents\":\"{{.amount_cents}}\",\"status_code\":\"{{.status_code}}\",\"trace_id\":\"{{.trace_id}}\"}`",
+          "queryType": "range",
+          "refId": "A"
         }
-      ]
+      ],
+      "title": "Logs (cliquer sur une ligne puis View trace in Jaeger)",
+      "type": "logs"
     },
     {
-      "id": 5,
-      "type": "table",
-      "title": "Traces des paiements (cliquer sur un Trace ID)",
-      "gridPos": {
-        "x": 12,
-        "y": 15,
-        "w": 12,
-        "h": 12
-      },
       "datasource": {
         "type": "jaeger",
         "uid": "jaeger"
       },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 12,
+        "x": 12,
+        "y": 15
+      },
+      "id": 5,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true
+      },
+      "pluginVersion": "11.1.0",
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "jaeger",
             "uid": "jaeger"
           },
-          "queryType": "search",
-          "service": "service-d-payment",
           "limit": 20,
-          "operation": "POST /payments/charge"
+          "operation": "POST /payments/charge",
+          "queryType": "search",
+          "refId": "A",
+          "service": "service-d-payment"
         }
-      ]
+      ],
+      "title": "Traces des paiements (cliquer sur un Trace ID)",
+      "type": "table"
     },
     {
-      "id": 300,
-      "type": "row",
-      "title": "3. USE - est-ce que la machine tient ?",
       "collapsed": false,
       "gridPos": {
-        "x": 0,
-        "y": 27,
+        "h": 1,
         "w": 24,
-        "h": 1
+        "x": 0,
+        "y": 27
       },
-      "panels": []
+      "id": 300,
+      "panels": [],
+      "title": "3. USE - est-ce que la machine tient ?",
+      "type": "row"
     },
     {
-      "id": 301,
-      "type": "timeseries",
-      "title": "CPU du processus",
-      "gridPos": {
-        "x": 0,
-        "y": 28,
-        "w": 6,
-        "h": 7
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "fieldConfig": {
         "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
           "unit": "percentunit"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 0,
+        "y": 28
+      },
+      "id": 301,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "sum by (process_cpu_state) (process_cpu_utilization{job=\"service-d-payment\"})",
-          "legendFormat": "{{process_cpu_state}}"
+          "legendFormat": "{{process_cpu_state}}",
+          "refId": "A"
         }
-      ]
+      ],
+      "title": "CPU du processus",
+      "type": "timeseries"
     },
     {
-      "id": 302,
-      "type": "timeseries",
-      "title": "Mémoire du processus",
-      "gridPos": {
-        "x": 6,
-        "y": 28,
-        "w": 6,
-        "h": 7
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "fieldConfig": {
         "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
           "unit": "bytes"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 6,
+        "y": 28
+      },
+      "id": 302,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "process_memory_usage{job=\"service-d-payment\"}",
-          "legendFormat": "RSS"
+          "legendFormat": "RSS",
+          "refId": "A"
         }
-      ]
+      ],
+      "title": "Mémoire du processus",
+      "type": "timeseries"
     },
     {
-      "id": 303,
-      "type": "timeseries",
-      "title": "Saturation : retard boucle d'événements (p99)",
-      "gridPos": {
-        "x": 12,
-        "y": 28,
-        "w": 6,
-        "h": 7
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "fieldConfig": {
         "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
           "unit": "s"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 12,
+        "y": 28
+      },
+      "id": 303,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "nodejs_eventloop_delay_p99{job=\"service-d-payment\"}",
-          "legendFormat": "p99"
+          "legendFormat": "p99",
+          "refId": "A"
         }
-      ]
+      ],
+      "title": "Saturation : retard boucle d'événements (p99)",
+      "type": "timeseries"
     },
     {
-      "id": 304,
-      "type": "timeseries",
-      "title": "Utilisation de la boucle d'événements",
-      "gridPos": {
-        "x": 18,
-        "y": 28,
-        "w": 6,
-        "h": 7
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "fieldConfig": {
         "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
           "unit": "percentunit"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 18,
+        "y": 28
+      },
+      "id": 304,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "nodejs_eventloop_utilization{job=\"service-d-payment\"}",
-          "legendFormat": "utilization"
+          "legendFormat": "utilization",
+          "refId": "A"
         }
-      ]
+      ],
+      "title": "Utilisation de la boucle d'événements",
+      "type": "timeseries"
     }
-  ]
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": [
+    "cloudstore",
+    "service-d"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-5m",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Service D - Payment (monitoring)",
+  "uid": "service-d-overview",
+  "version": 7,
+  "weekStart": ""
 }
