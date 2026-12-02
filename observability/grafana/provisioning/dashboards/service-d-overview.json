@@ -17,7 +17,7 @@
     {
       "id": 100,
       "type": "row",
-      "title": "1. SLO - est-ce que je tiens mes objectifs ?",
+      "title": "1. SLO - Est-ce que je tiens mes objectifs ?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -30,7 +30,7 @@
     {
       "id": 101,
       "type": "gauge",
-      "title": "SLO 1 - Disponibilité paiement (objectif 99,9 %)",
+      "title": "SLO 1 - Dispo. paie. (SLO 99,9 %)",
       "description": "SLI = % de POST /payments/charge sans erreur 5xx sur la période. Les 402 (paiement refusé par le prestataire simulé) et 400 (requête invalide) sont des refus métier normaux, non comptés comme pannes. Même cible que C et B (SLO 99,9 % / SLA 99,5 %, cf. cours).",
       "gridPos": {
         "x": 0,
@@ -93,7 +93,7 @@
     {
       "id": 102,
       "type": "gauge",
-      "title": "SLO 2 - Latence paiement < 300 ms (objectif 99,5 %)",
+      "title": "SLO 2 - Lat. paie. < 300 ms (SLO 99,5 %)",
       "description": "SLI = % de POST /payments/charge répondus en moins de 300 ms (SLO choisi par Malo, README de D). Avec la latence simulée à 800 ms (PAYMENT_LATENCY_MS), cette jauge passe au rouge.",
       "gridPos": {
         "x": 6,
