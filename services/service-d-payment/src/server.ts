@@ -103,6 +103,24 @@ const httpErrors = meter.createCounter('http_errors', {
   unit: '{error}',
 });
 
+// Séries d'erreur créées à 0 au démarrage.
+// Un compteur Prometheus n'existe qu'à sa première incrémentation : une série qui naît à 2
+// donne increase() = 0, donc les PREMIÈRES erreurs d'un code après un (re)démarrage ne
+// comptaient ni dans le SLO D1 (5xx), ni dans le budget, ni dans « Errors ».
+// Labels identiques à ceux du middleware ci-dessous (status_code en chaîne).
+const KNOWN_ERRORS: Array<[method: string, route: string, status_codes: number[]]> = [
+  ['POST', '/payments/charge', [400, 402, 500]], // validation, paiement refusé, erreur interne
+  ['POST', 'unmatched', [400, 404, 413]], // JSON malformé, route inconnue, corps trop gros
+  ['GET', 'unmatched', [404]],
+];
+for (const [method, route, statusCodes] of KNOWN_ERRORS) {
+  for (const status of statusCodes) {
+    const attributes = { method, route, status_code: String(status) };
+    httpRequests.add(0, attributes);
+    httpErrors.add(0, attributes);
+  }
+}
+
 // Ici on a notre fonction qui va définir le comportement [du service ?] pour chaque traitement de requêtes.
 app.use((req: Request, res: Response, next) => {
   // On ne compte pas le scraping de /metrics

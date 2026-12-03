@@ -29,6 +29,25 @@ export const ROUTE_METHODS: Record<string, string[]> = {
   '/inventory/confirm': ['POST'],
 };
 
+// Error series created at 0 on start-up.
+// A Prometheus counter only exists from its first increment: a series born at 2
+// gives increase() = 0, so the FIRST errors of each status code after a (re)start
+// were invisible to SLO 1, to the error budget and to "Errors" (seen on C: 2 x 504
+// and SLO still at 100 %). Labels must match the middleware exactly (status_code as a string).
+const KNOWN_ERRORS: Array<[method: string, route: string, status_codes: number[]]> = [
+  ['POST', '/inventory/reserve', [400, 404, 409, 413, 500]],
+  ['POST', '/inventory/release', [400, 404, 500]],
+  ['POST', '/inventory/confirm', [400, 404, 500]],
+  ['GET', '/products', [500]],
+  ['GET', 'unmatched', [404]],
+  ['POST', 'unmatched', [404]],
+];
+for (const [method, route, statusCodes] of KNOWN_ERRORS) {
+  for (const status of statusCodes) {
+    httpRequestsTotal.add(0, { method, route, status_code: String(status) });
+  }
+}
+
 /**
  * Route label of a request, always from a bounded set (no cardinality explosion).
  * Peer review of B, dimension 1: a malformed JSON fails in express.json() before routing,

@@ -57,6 +57,10 @@ const KNOWN_REFUSALS: Array<[method: string, route: string, status_code: number]
   ['GET', '/auth/verify', 401], // jeton absent, expiré ou invalide
   ['GET', 'unmatched', 404], // route inconnue
   ['POST', 'unmatched', 404],
+  // 5xx : ce sont elles que comptent les SLO A1 / A2 (disponibilité). Sans série à 0,
+  // les premières pannes après un (re)démarrage donnaient increase() = 0 : SLO à 100 %.
+  ['POST', '/auth/login', 500],
+  ['GET', '/auth/verify', 500],
 ];
 for (const [method, route, status_code] of KNOWN_REFUSALS) {
   requestCounter.add(0, { route, method, status_code });
