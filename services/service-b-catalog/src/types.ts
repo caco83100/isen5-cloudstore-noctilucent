@@ -29,6 +29,22 @@ export interface ReleaseResponse {
   status: 'released';
 }
 
+/** POST /inventory/confirm: the order is paid, the reservation is settled (stock stays out). */
+export interface ConfirmRequest {
+  reservation_id: string;
+}
+
+export interface ConfirmResponse {
+  reservation_id: string;
+  status: 'confirmed';
+}
+
+/** A reservation held in memory until it is confirmed, released or expired. */
+export interface Reservation {
+  items: ReservationItem[];
+  created_at: number; // epoch ms
+}
+
 export interface ErrorResponse {
   error: string;
   message: string;
@@ -39,4 +55,6 @@ export interface ErrorResponse {
 export interface RouteResult<T> {
   status: number;
   body: T | ErrorResponse;
+  /** Machine-readable reason of a refusal (invalid_body, product_not_found...), copied into the trace. */
+  reason?: string;
 }
