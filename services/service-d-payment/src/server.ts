@@ -16,8 +16,8 @@ const tracer = trace.getTracer(SERVICE_NAME); // Avec ça je vais pouvoir créer
 // ==============================
 // Mes paramètres de simulation :
 // ==============================
-const PAYMENT_LATENCY_MS = 0;//800; // On fixe une latence arbitraire de 800ms.
-const PAYMENT_DECLINE_RATE = 0;//0.1;
+const PAYMENT_LATENCY_MS = 800; // On fixe une latence arbitraire de 800ms.
+const PAYMENT_DECLINE_RATE = 0.3;
 
 // ===================================
 // Début de ma fonciton pour les logs.
@@ -100,7 +100,8 @@ const httpRequestDuration = meter.createHistogram(
 
 const httpErrors = meter.createCounter('http_errors', {
   description: 'Nombre total de requêtes HTTP en erreur',
-  unit: '{error}',});
+  unit: '{error}',
+});
 
 // Ici on a notre fonction qui va définir le comportement [du service ?] pour chaque traitement de requêtes.
 app.use((req: Request, res: Response, next) => {
@@ -118,17 +119,20 @@ app.use((req: Request, res: Response, next) => {
 
     // À la fin de la requête, Express a normalement
     // résolu la route et fixé le statut HTTP.
-    const route = req.route?.path ?? req.path;
+    // req.route est undefined pour une route inconnue ou un JSON invalide
+    // (express.json échoue avant le routage) : ne jamais lire req.route.path ici,
+    // une exception dans ce listener 'finish' ferait planter tout le processus.
+    const route = req.route?.path ?? 'unmatched';
 
     const attributes = {
-      'http.request.method': req.method,
-      'http.route': route,
-      'http.response.status_code': String(res.statusCode),
+      method: req.method,
+      route,
+      status_code: String(res.statusCode),
     };
 
     httpRequests.add(1, attributes);  // Nombre total de requêtes.
 
-    if(res.statusCode >= 400){
+    if (res.statusCode >= 400) {
       httpErrors.add(1, attributes);
     }
 
@@ -180,6 +184,31 @@ app.post(
     res: Response<ChargeResponse | ErrorResponse>
   ) => {
     return tracer.startActiveSpan('payment.process', async (span) => {
+      // Fonction pour centraliser les refus.
+      const rejectValidation = (reason: string) => {
+        // Indiquer que le traitement du paiement a échoué.
+        span.setStatus({
+          code: SpanStatusCode.ERROR,
+          message: reason,
+        });
+
+        // Ajouter des informations consultables dans Jaeger.
+        span.setAttribute('error.type', 'validation_error');
+        span.setAttribute('validation.reason', reason);
+        span.setAttribute('http.response.status_code', 400);
+
+        // Envoyer également un log dans Loki.
+        log('warn', 'Payment request rejected', {
+          reason,
+          status_code: 400,
+        });
+
+        return res.status(400).json({
+          error: 'Bad Request',
+          message: reason,
+          status_code: 400,
+        });
+      };
       try {
         // On vérifie que le corps de la requête est correctement structuré.
         const body: unknown = req.body;
@@ -189,25 +218,27 @@ app.post(
           typeof body !== 'object' ||
           Array.isArray(body)
         ) {
-          return res.status(400).json({
-            error: 'Bad Request',
-            message: 'Request body must be a JSON object.',
-            status_code: 400,
-          });
+          // (le log WARN est écrit par rejectValidation : pas de second log ici)
+          return rejectValidation('Request body must be a JSON object');
+          //return res.status(400).json({
+          //  error: 'Bad Request',
+          //  message: 'Request body must be a JSON object.',
+          //  status_code: 400,
+          //});
         }
 
         const { order_id, amount_cents, idempotency_key } = body as Partial<ChargeRequest>;
+
+
+        const missingFields: string[] = [];
+        const validationErrors: string[] = [];
 
         // Vérification de la clé d'idempotence.
         if (
           typeof idempotency_key !== 'string' ||
           idempotency_key.trim().length === 0
         ) {
-          return res.status(400).json({
-            error: 'Bad Request',
-            message: 'idempotency_key is required.',
-            status_code: 400,
-          });
+          missingFields.push('idempotency_key');
         }
 
         // Vérification de l'identifiant de commande.
@@ -215,11 +246,7 @@ app.post(
           typeof order_id !== 'string' ||
           order_id.trim().length === 0
         ) {
-          return res.status(400).json({
-            error: 'Bad Request',
-            message: 'order_id is required.',
-            status_code: 400,
-          });
+          missingFields.push('order_id');
         }
 
         // Vérification du montant.
@@ -228,19 +255,55 @@ app.post(
           !Number.isSafeInteger(amount_cents) ||
           amount_cents <= 0
         ) {
-          return res.status(400).json({
-            error: 'Bad Request',
-            message: 'amount_cents must be a positive safe integer.',
-            status_code: 400,
-          });
+          validationErrors.push(
+            'amount_cents must be a positive safe integer'
+          );
         }
 
+        if (missingFields.length > 0 || validationErrors.length > 0) {
+          const reason = [
+            ...(missingFields.length > 0
+              ? [`Missing fields: ${missingFields.join(', ')}`]
+              : []),
+            ...validationErrors,
+          ].join('; ');
+
+          span.setAttribute(
+            'validation.missing_fields',
+            missingFields.join(',')
+          );
+
+          return rejectValidation(reason);
+        }
+
+        if (
+          typeof order_id !== 'string' ||
+          typeof idempotency_key !== 'string' ||
+          typeof amount_cents !== 'number'
+        ) {
+          throw new Error('Unexpected invalid payment data');
+        }
         // Ajout d'informations métier au span.
         span.setAttribute('payment.order_id', order_id);
         span.setAttribute('payment.amount_cents', amount_cents);
 
         // Vérification de l'idempotence.
-        const existingPayment = idempotencyStore.get(idempotency_key);
+        const existingPayment = await tracer.startActiveSpan(
+          'idempotency_store.lookup',
+          async (span) => {
+            try {
+              return idempotencyStore.get(idempotency_key);
+            } catch (error) {
+              span.recordException(
+                error instanceof Error ? error : new Error(String(error))
+              );
+              span.setStatus({ code: SpanStatusCode.ERROR });
+              throw error;
+            } finally {
+              span.end();
+            }
+          }
+        );
 
         if (existingPayment) {
           // #LOG_JSON
@@ -281,13 +344,29 @@ app.post(
             transaction_id: randomUUID(),
             status: 'SUCCESS',
             code: 200,
+            message: 'Payment successful',
           };
 
           httpStatus = 200;
         }
 
         // Mémorisation de la réponse.
-        idempotencyStore.set(idempotency_key, paymentResponse);
+        await tracer.startActiveSpan(
+          'idempotency_store.write',
+          async (span) => {
+            try {
+              idempotencyStore.set(idempotency_key, paymentResponse);
+            } catch (error) {
+              span.recordException(
+                error instanceof Error ? error : new Error(String(error))
+              );
+              span.setStatus({ code: SpanStatusCode.ERROR });
+              throw error;
+            } finally {
+              span.end();
+            }
+          }
+        );
         // #LOG_JSON
         log(
           paymentResponse.status === 'SUCCESS' ? 'info' : 'warn',
@@ -297,7 +376,7 @@ app.post(
             transaction_id: paymentResponse.transaction_id,
             payment_status: paymentResponse.status,
             amount_cents,
-            http_status: httpStatus,
+            status_code: httpStatus,
           },
         );
 
@@ -320,6 +399,7 @@ app.post(
           code: SpanStatusCode.ERROR,
         });
 
+        log('error', 'Internal Server Error', { reason: 'An unexpected error occurred while processing payment.', status_code: 500, });
         return res.status(500).json({
           error: 'Internal Server Error',
           message: 'An unexpected error occurred while processing payment.',
@@ -333,111 +413,6 @@ app.post(
     });
   }
 );
-
-/*
-app.post(
-  '/payments/charge',
-  async (req: Request<{}, {}, ChargeRequest>, res: Response<ChargeResponse | ErrorResponse>) => {
-    // TODO [Before day 2]:
-    // On vérifie que le corps de la requête reçue est correctement structurée.
-    const body: unknown = req.body;
-    // 1. Vérifier que le corps est un objet JSON exploitable.
-    if (
-      body === null ||
-      typeof body !== 'object' ||
-      Array.isArray(body)
-    ) {
-      return res.status(400).json({
-        error: 'Bad Request',
-        message: 'Request body must be a JSON object.',
-        status_code: 400,
-      });
-    }
-
-    const { order_id, amount_cents, idempotency_key } = body as Partial<ChargeRequest>;
-
-    // 2. Vérifier la clé d'idempotence.
-    if (
-      typeof idempotency_key !== 'string' ||
-      idempotency_key.trim().length === 0
-    ) {
-      return res.status(400).json({
-        error: 'Bad Request',
-        message: 'idempotency_key is required.',
-        status_code: 400,
-      });
-    }
-
-    // 3. Vérifier l'identifiant de commande.
-    if (
-      typeof order_id !== 'string' ||
-      order_id.trim().length === 0
-    ) {
-      return res.status(400).json({
-        error: 'Bad Request',
-        message: 'order_id is required.',
-        status_code: 400,
-      });
-    }
-
-    // 4. Vérifier le montant en centimes.
-    if (
-      typeof amount_cents !== 'number' ||
-      !Number.isSafeInteger(amount_cents) ||
-      amount_cents <= 0
-    ) {
-      return res.status(400).json({
-        error: 'Bad Request',
-        message: 'amount_cents must be a positive safe integer.',
-        status_code: 400,
-      });
-    }
-
-    // 5. Si la clé existe déjà, renvoyer le résultat mémorisé.
-    const existingPayment = idempotencyStore.get(idempotency_key);
-
-    if (existingPayment) {
-      return res.status(
-        existingPayment.status === 'SUCCESS' ? 200 : 402,
-      ).json(existingPayment);
-    }
-
-    // 6. Simuler la latence du prestataire de paiement.
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, PAYMENT_LATENCY_MS);
-    });
-
-    // 7. Simuler un refus ou une acceptation du paiement.
-    let paymentResponse: ChargeResponse;
-    let httpStatus: number;
-
-    if (Math.random() < PAYMENT_DECLINE_RATE) {
-      paymentResponse = {
-        transaction_id: randomUUID(),
-        status: 'FAILED_DECLINED',
-        code: 402,
-        message: 'Payment declined by the simulated provider.',
-      };
-
-      httpStatus = 402;
-    } else {
-      paymentResponse = {
-        transaction_id: randomUUID(),
-        status: 'SUCCESS',
-        code: 200
-      };
-
-      httpStatus = 200;
-    }
-
-    // 8. Mémoriser la réponse pour les prochaines requêtes.
-    idempotencyStore.set(idempotency_key, paymentResponse);
-
-    return res.status(httpStatus).json(paymentResponse);
-    // 2. Simulate third-party payment processing latency.
-    // 3. Return 200 OK with transaction_id and status "SUCCESS" or decline with 402/400.
-  }
-);*/
 
 // Gestionnaire d'erreurs (doit être déclaré APRÈS les routes).
 // express.json() lève une erreur sur un corps mal formé : on répond un 400 en JSON

@@ -133,7 +133,7 @@ const httpRequestsTotal = meter.createCounter('http_requests', {
 // D: measures how long each request takes, in seconds
 const httpRequestDuration = meter.createHistogram('http_request_duration_seconds', {
   description: 'HTTP request duration in seconds',
-  advice: { explicitBucketBoundaries: [0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5] },
+  advice: { explicitBucketBoundaries: [0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.3, 0.5, 1, 2.5, 5] },
 });
 
 // Compensations de la saga (stock rendu à B) : released | failed
