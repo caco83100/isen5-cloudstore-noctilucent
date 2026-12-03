@@ -14,6 +14,7 @@ services:
       - PORT=8081
       - NODE_ENV=production
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - JWT_SECRET=${JWT_SECRET:-}
     networks:
       - cloudstore-net
     healthcheck:
