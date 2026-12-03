@@ -410,8 +410,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (http_response_status_code) (rate(http_requests_total{job=\"service-d-payment\", route=\"/payments/charge\"}[1m]))",
-          "legendFormat": "{{http_response_status_code}}",
+          "expr": "sum by (status_code) (rate(http_requests_total{job=\"service-d-payment\", route=\"/payments/charge\"}[1m]))",
+          "legendFormat": "{{status_code}}",
           "range": true,
           "refId": "A"
         }
@@ -506,8 +506,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (status_code) (rate(http_requests_total{job=\"service-d-payment\", status_code=~\"400|401|402|500\"}[1m])) / scalar(sum(rate(http_requests_total{job=\"service-d-payment\", route=\"/payments/charge\"}[1m])))",
-          "legendFormat": "{{http_response_status_code}}",
+          "expr": "sum by (status_code) (rate(http_requests_total{job=\"service-d-payment\", status_code=~\"4..|5..\"}[1m])) / scalar(sum(rate(http_requests_total{job=\"service-d-payment\", route=\"/payments/charge\"}[1m])))",
+          "legendFormat": "{{status_code}}",
           "range": true,
           "refId": "A"
         }

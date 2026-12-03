@@ -119,11 +119,14 @@ app.use((req: Request, res: Response, next) => {
 
     // À la fin de la requête, Express a normalement
     // résolu la route et fixé le statut HTTP.
+    // req.route est undefined pour une route inconnue ou un JSON invalide
+    // (express.json échoue avant le routage) : ne jamais lire req.route.path ici,
+    // une exception dans ce listener 'finish' ferait planter tout le processus.
     const route = req.route?.path ?? 'unmatched';
 
     const attributes = {
       method: req.method,
-      route: route ? req.route.path : 'unmatched',
+      route,
       status_code: String(res.statusCode),
     };
 
@@ -215,7 +218,7 @@ app.post(
           typeof body !== 'object' ||
           Array.isArray(body)
         ) {
-          log('warn', 'Request Rejected', { reason: 'Request body must be a JSON object.', status_code: 400, });
+          // (le log WARN est écrit par rejectValidation : pas de second log ici)
           return rejectValidation('Request body must be a JSON object');
           //return res.status(400).json({
           //  error: 'Bad Request',
@@ -396,7 +399,7 @@ app.post(
           code: SpanStatusCode.ERROR,
         });
 
-        log('error', 'Internal Server Error', { reason: 'An unexpected error occurred while processing payment.', status_code: 400, });
+        log('error', 'Internal Server Error', { reason: 'An unexpected error occurred while processing payment.', status_code: 500, });
         return res.status(500).json({
           error: 'Internal Server Error',
           message: 'An unexpected error occurred while processing payment.',

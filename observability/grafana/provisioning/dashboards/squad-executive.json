@@ -1035,7 +1035,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", route!~\"/metrics|/healthz\"}[1m]))",
+          "expr": "sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", http_route!~\"/metrics|/healthz\"}[1m]))",
           "legendFormat": "{{job}}"
         }
       ]
@@ -1101,7 +1101,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", route!~\"/metrics|/healthz\", status_code=~\"5..\"}[1m])) or sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", route!~\"/metrics|/healthz\"}[1m])) * 0) / sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", route!~\"/metrics|/healthz\"}[1m]))",
+          "expr": "(sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", http_route!~\"/metrics|/healthz\", http_response_status_code=~\"5..\"}[1m])) or sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", http_route!~\"/metrics|/healthz\"}[1m])) * 0) / sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", http_route!~\"/metrics|/healthz\"}[1m]))",
           "legendFormat": "{{job}}"
         }
       ]
@@ -1167,7 +1167,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (job, le) (rate(http_server_request_duration_bucket{job=~\"service-.*\", http_request_method!=\"OPTIONS\", route!~\"/metrics|/healthz\"}[1m])))",
+          "expr": "histogram_quantile(0.95, sum by (job, le) (rate(http_server_request_duration_bucket{job=~\"service-.*\", http_request_method!=\"OPTIONS\", http_route!~\"/metrics|/healthz\"}[1m])))",
           "legendFormat": "{{job}}"
         }
       ]
@@ -1210,7 +1210,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", route!~\"/metrics|/healthz\"}[1m]))",
+          "expr": "sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", http_route!~\"/metrics|/healthz\"}[1m]))",
           "legendFormat": "{{job}}"
         }
       ]
@@ -1271,7 +1271,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", route!~\"/metrics|/healthz\", status_code=~\"5..\"}[1m])) or sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", route!~\"/metrics|/healthz\"}[1m])) * 0) / sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", route!~\"/metrics|/healthz\"}[1m]))",
+          "expr": "(sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", http_route!~\"/metrics|/healthz\", http_response_status_code=~\"5..\"}[1m])) or sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", http_route!~\"/metrics|/healthz\"}[1m])) * 0) / sum by (job) (rate(http_server_request_duration_count{job=~\"service-.*\", http_request_method!=\"OPTIONS\", http_route!~\"/metrics|/healthz\"}[1m]))",
           "legendFormat": "{{job}}"
         }
       ]
@@ -1332,7 +1332,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (job, le) (rate(http_server_request_duration_bucket{job=~\"service-.*\", http_request_method!=\"OPTIONS\", route!~\"/metrics|/healthz\"}[1m])))",
+          "expr": "histogram_quantile(0.95, sum by (job, le) (rate(http_server_request_duration_bucket{job=~\"service-.*\", http_request_method!=\"OPTIONS\", http_route!~\"/metrics|/healthz\"}[1m])))",
           "legendFormat": "{{job}}"
         }
       ]
