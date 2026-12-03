@@ -1,12 +1,15 @@
 import { Product, RouteResult } from '../types';
 import { products } from '../models/catalog';
-import { logInfo } from '../midlewares/logger';
+import { logDebug } from '../midlewares/logger';
 
 /**
  * Returns the product list with current stock levels.
  */
 export function getProducts(): RouteResult<Product[]> {
-  logInfo('Products listed', {
+  // DEBUG, not INFO (peer review of B, dimension 3): C calls GET /products on every
+  // checkout, so this line was high volume with no diagnostic value. The access log
+  // ("HTTP request completed") still records every call with its duration.
+  logDebug('Products listed', {
     route: '/products',
     status_code: 200,
     products_count: products.length,

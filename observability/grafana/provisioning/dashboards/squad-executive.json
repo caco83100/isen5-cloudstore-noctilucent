@@ -494,7 +494,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "B2 · < 100 ms pour 95 %"
+                "value": "B2 · p95 < 100 ms"
               },
               {
                 "id": "thresholds",

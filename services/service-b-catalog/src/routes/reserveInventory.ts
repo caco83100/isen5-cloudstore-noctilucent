@@ -1,7 +1,8 @@
 import { randomUUID } from 'crypto';
 import { ReserveRequest, ReserveResponse, ReservationItem, RouteResult } from '../types';
-import { findProduct, reservations } from '../models/catalog';
+import { findProduct, reservations, totalUnits } from '../models/catalog';
 import { logInfo, logWarn } from '../midlewares/logger';
+import { countReservationEvent } from '../businessMetrics';
 
 const ROUTE = '/inventory/reserve';
 
@@ -15,6 +16,7 @@ export function reserveInventory(body: ReserveRequest): RouteResult<ReserveRespo
     logWarn('Reserve rejected: invalid request body', { route: ROUTE, status_code: 400, reason: 'invalid_body' });
     return {
       status: 400,
+      reason: 'invalid_body',
       body: {
         error: 'Bad Request',
         message: 'Body must contain a non-empty "items" array of { product_id: string, quantity: positive integer }',
@@ -36,6 +38,7 @@ export function reserveInventory(body: ReserveRequest): RouteResult<ReserveRespo
       });
       return {
         status: 404,
+        reason: 'product_not_found',
         body: { error: 'Not Found', message: `Product ${item.product_id} does not exist`, status_code: 404 },
       };
     }
@@ -50,6 +53,7 @@ export function reserveInventory(body: ReserveRequest): RouteResult<ReserveRespo
       });
       return {
         status: 409,
+        reason: 'insufficient_stock',
         body: {
           error: 'Conflict',
           message: `Insufficient stock for ${item.product_id} (requested ${item.quantity}, available ${product.stock})`,
@@ -66,13 +70,15 @@ export function reserveInventory(body: ReserveRequest): RouteResult<ReserveRespo
   }
 
   const reservation_id = randomUUID();
-  reservations.set(reservation_id, items);
+  // Held until C confirms it (paid order) or releases it (compensation); expires otherwise.
+  reservations.set(reservation_id, { items, created_at: Date.now() });
+  countReservationEvent('reserved');
   logInfo('Stock reserved', {
     route: ROUTE,
     status_code: 200,
     reservation_id,
     items_count: items.length,
-    units: items.reduce((sum, i) => sum + i.quantity, 0),
+    units: totalUnits(items),
     product_ids: items.map((i) => i.product_id).join(','),
   });
 

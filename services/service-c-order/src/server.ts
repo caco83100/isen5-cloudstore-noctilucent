@@ -352,7 +352,8 @@ function validateCheckout(body: unknown): string | null {
  *   2. saga.reserve_stock  : réserve le stock chez B (POST /inventory/reserve)
  *   3. saga.fetch_prices   : récupère les prix chez B (GET /products) + checkout.compute_total
  *   4. saga.charge_payment : encaisse chez D (POST /payments/charge)
- *   5. saga.compensate     : rend le stock à B (POST /inventory/release) dès qu'un échec survient après l'étape 2
+ *   5. saga.confirm_stock  : solde la réservation chez B (POST /inventory/confirm) une fois le paiement accepté
+ *   -  saga.compensate     : rend le stock à B (POST /inventory/release) dès qu'un échec survient après l'étape 2
  *   6. 201 Created { order_id, status: "CONFIRMED" }
  */
 app.post(
@@ -517,7 +518,35 @@ app.post(
             }
             charged = true;
 
-            // Étape 5 : confirmation
+            // Étape 5 : B solde la réservation (le stock vendu reste décompté).
+            // Review de B : sans cette étape, les réservations des commandes payées n'étaient
+            // jamais purgées. Un échec ici n'annule pas la commande (elle est payée) : il est
+            // logué en ERROR, car B rendra ce stock à l'expiration de la réservation (TTL).
+            await sagaStep(
+              'saga.confirm_stock',
+              { 'peer.service': 'service-b', 'app.reservation.id': reservation_id },
+              async (span) => {
+                try {
+                  const confirm = await callDownstream('service-b', '/inventory/confirm', {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({ reservation_id }),
+                  });
+                  if (!confirm.ok) {
+                    span.setStatus({ code: SpanStatusCode.ERROR, message: `confirm answered ${confirm.status}` });
+                    logger.error(
+                      { ...ctx(), reservation_id, downstream: 'service-b', downstream_status: confirm.status, reason: confirm.body?.message },
+                      'inventory confirm failed: the reservation will expire and its stock come back',
+                    );
+                  }
+                } catch (err) {
+                  span.setStatus({ code: SpanStatusCode.ERROR, message: (err as Error).message });
+                  logger.error({ ...ctx(), reservation_id, ...errorFields(err) }, 'inventory confirm failed: the reservation will expire and its stock come back');
+                }
+              },
+            );
+
+            // Étape 6 : confirmation de la commande
             sagaSpan.setAttribute('app.checkout.outcome', 'confirmed');
             logger.info({ ...ctx(), total_cents, reservation_id, transaction_id: charge.body.transaction_id }, 'checkout confirmed');
             return res.status(201).json({

@@ -7,7 +7,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "10s",
   "time": {
     "from": "now-30m",
@@ -30,12 +30,12 @@
     {
       "id": 101,
       "type": "gauge",
-      "title": "SLO 1 - Disponibilité réservation (objectif 99,9 %)",
+      "title": "SLO 1 · dispo ≥ 99,9 %",
       "description": "SLI = % de POST /inventory/reserve sans erreur 5xx sur la période. Les 409 (rupture de stock) et 400 (requête invalide) sont des refus métier normaux, non comptés comme pannes. B est sur le chemin critique du checkout : même cible que le SLO 1 de C.",
       "gridPos": {
         "x": 0,
         "y": 1,
-        "w": 6,
+        "w": 5,
         "h": 5
       },
       "datasource": {
@@ -93,12 +93,12 @@
     {
       "id": 102,
       "type": "gauge",
-      "title": "SLO 2 - Latence réservation < 100 ms (objectif 95 %)",
+      "title": "SLO 2 · 95 % < 100 ms",
       "description": "SLI = % de POST /inventory/reserve répondus en moins de 100 ms. B travaille en mémoire : 100 ms ne représente que 10 % du budget de 1 s du checkout (SLO 2 de C).",
       "gridPos": {
-        "x": 6,
+        "x": 5,
         "y": 1,
-        "w": 6,
+        "w": 5,
         "h": 5
       },
       "datasource": {
@@ -156,12 +156,12 @@
     {
       "id": 103,
       "type": "stat",
-      "title": "Budget d'erreur restant",
+      "title": "Budget d'erreur (SLO 1)",
       "description": "Part du 0,1 % d'échecs (5xx) autorisés par le SLO 1 qui n'est pas encore consommée. Seuils de l'Error Budget Policy du cours : > 20 % vert, 0-20 % orange, < 0 % (budget épuisé) rouge.",
       "gridPos": {
-        "x": 12,
+        "x": 10,
         "y": 1,
-        "w": 6,
+        "w": 5,
         "h": 5
       },
       "datasource": {
@@ -221,9 +221,9 @@
       "title": "Trafic réservation",
       "description": "",
       "gridPos": {
-        "x": 18,
+        "x": 15,
         "y": 1,
-        "w": 6,
+        "w": 4,
         "h": 5
       },
       "datasource": {
@@ -270,6 +270,177 @@
       ]
     },
     {
+      "id": 105,
+      "type": "stat",
+      "title": "État de B",
+      "description": "UP/DOWN = Prometheus arrive à lire /metrics. Uptime et redémarrages viennent de process_start_time_seconds : un redémarrage (crash, déploiement) remet l'uptime à 0 et incrémente le compteur, alors que le stock et les réservations (en mémoire) sont perdus.",
+      "gridPos": {
+        "x": 19,
+        "y": 1,
+        "w": 5,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Service"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "DOWN",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "UP",
+                        "color": "green",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Uptime"
+              },
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "orange",
+                      "value": null
+                    },
+                    {
+                      "color": "blue",
+                      "value": 300
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Redémarrages"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "orientation": "vertical",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "up{job=\"service-b-catalog\"}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "time() - process_start_time_seconds{job=\"service-b-catalog\"}"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "changes(process_start_time_seconds{job=\"service-b-catalog\"}[$__range])"
+        }
+      ]
+    },
+    {
       "id": 200,
       "type": "row",
       "title": "2. RED - comment se comportent les requêtes ?",
@@ -309,10 +480,11 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (route) (rate(http_requests_total{job=\"service-b-catalog\", route=~\"/products|/inventory/.*\"}[1m]))",
+          "expr": "sum by (route) (rate(http_requests_total{job=\"service-b-catalog\", route!~\"/healthz|/metrics\"}[1m]))",
           "legendFormat": "{{route}}"
         }
-      ]
+      ],
+      "description": "Toutes les requêtes clientes (hors /healthz et /metrics), y compris les JSON invalides (rangés sous leur route) et les routes inconnues (unmatched)."
     },
     {
       "id": 2,
@@ -341,11 +513,11 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (status_code) (rate(http_requests_total{job=\"service-b-catalog\", status_code=~\"4..|5..\"}[1m])) / scalar(sum(rate(http_requests_total{job=\"service-b-catalog\", route=~\"/products|/inventory/.*\"}[1m])))",
+          "expr": "sum by (status_code) (rate(http_requests_total{job=\"service-b-catalog\", route!~\"/healthz|/metrics\", status_code=~\"4..|5..\"}[1m])) / scalar(sum(rate(http_requests_total{job=\"service-b-catalog\", route!~\"/healthz|/metrics\"}[1m])))",
           "legendFormat": "{{status_code}}"
         }
       ],
-      "description": "409 = rupture de stock (refus métier attendu, scénario Out-of-Stock). 400 = requête invalide. 5xx = panne de B (compte dans le SLO). Les 304 (cache navigateur sur /products) ne sont pas des erreurs."
+      "description": "Numérateur et dénominateur sur le même périmètre que « Rate ». 409 = rupture de stock (refus métier), 400 = requête invalide, 404 = produit ou réservation inconnus, 405 = mauvaise méthode, 413 = corps trop gros. 5xx = panne de B (compte dans le SLO)."
     },
     {
       "id": 3,
@@ -396,7 +568,7 @@
           "legendFormat": "{{route}}"
         }
       ],
-      "description": "Ligne rouge = seuil du SLO 2 (100 ms)."
+      "description": "p95 par route. Buckets fins sous 5 ms (1 ms, 2,5 ms) : la p95 n'est plus collée à 4,75 ms. Ligne rouge = seuil du SLO 2 (100 ms)."
     },
     {
       "id": 4,
@@ -426,7 +598,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{service_name=\"service-b-catalog\"} | line_format `{\"level\":\"{{.severity_text}}\",\"msg\":\"{{__line__}}\",\"route\":\"{{.route}}\",\"status_code\":\"{{.status_code}}\",\"reason\":\"{{.reason}}\",\"product_id\":\"{{.product_id}}\",\"reservation_id\":\"{{.reservation_id}}\",\"trace_id\":\"{{.trace_id}}\"}`"
+          "expr": "{service_name=\"service-b-catalog\"} | line_format `{\"level\":\"{{.severity_text}}\",\"msg\":\"{{__line__}}\",\"method\":\"{{.method}}\",\"route\":\"{{.route}}\",\"status_code\":\"{{.status_code}}\",\"reason\":\"{{.reason}}\",\"product_id\":\"{{.product_id}}\",\"reservation_id\":\"{{.reservation_id}}\",\"duration_ms\":\"{{.duration_ms}}\",\"request_id\":\"{{.request_id}}\",\"trace_id\":\"{{.trace_id}}\"}`"
         }
       ]
     },
@@ -459,13 +631,201 @@
       ]
     },
     {
-      "id": 300,
+      "id": 400,
       "type": "row",
-      "title": "3. USE - est-ce que la machine tient ?",
+      "title": "3. Métier - le stock et les réservations tiennent-ils ?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
         "y": 27,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 401,
+      "type": "bargauge",
+      "title": "Stock par produit",
+      "description": "catalog_stock_units. p-005 est volontairement à 0 (scénario Out-of-Stock).",
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 8,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "green",
+                "value": 100
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "catalog_stock_units{job=\"service-b-catalog\"}",
+          "legendFormat": "{{product_id}}"
+        }
+      ]
+    },
+    {
+      "id": 402,
+      "type": "stat",
+      "title": "Réservations actives",
+      "description": "Réservations ni confirmées, ni libérées, ni expirées. Normalement proche de 0 : C confirme (paiement accepté) ou libère (échec) en quelques secondes. Si elle monte, C ne confirme plus et le TTL (2 min) rendra le stock.",
+      "gridPos": {
+        "x": 8,
+        "y": 28,
+        "w": 5,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 50
+              },
+              {
+                "color": "red",
+                "value": 200
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "inventory_reservations_active{job=\"service-b-catalog\"}"
+        }
+      ]
+    },
+    {
+      "id": 403,
+      "type": "timeseries",
+      "title": "Cycle de vie des réservations (par seconde)",
+      "description": "reserved = stock bloqué ; confirmed = commande payée ; released = compensation de la saga ; expired = réservation abandonnée, stock rendu par le TTL (doit rester à 0).",
+      "gridPos": {
+        "x": 13,
+        "y": 28,
+        "w": 11,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "expired"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (event) (rate(inventory_reservation_events_total{job=\"service-b-catalog\"}[1m]))",
+          "legendFormat": "{{event}}"
+        }
+      ]
+    },
+    {
+      "id": 300,
+      "type": "row",
+      "title": "4. USE - est-ce que la machine tient ?",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 35,
         "w": 24,
         "h": 1
       },
@@ -477,7 +837,7 @@
       "title": "CPU du processus",
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 36,
         "w": 6,
         "h": 7
       },
@@ -509,7 +869,7 @@
       "title": "Mémoire du processus",
       "gridPos": {
         "x": 6,
-        "y": 28,
+        "y": 36,
         "w": 6,
         "h": 7
       },
@@ -541,7 +901,7 @@
       "title": "Saturation : retard boucle d'événements (p99)",
       "gridPos": {
         "x": 12,
-        "y": 28,
+        "y": 36,
         "w": 6,
         "h": 7
       },
@@ -573,7 +933,7 @@
       "title": "Utilisation de la boucle d'événements",
       "gridPos": {
         "x": 18,
-        "y": 28,
+        "y": 36,
         "w": 6,
         "h": 7
       },
