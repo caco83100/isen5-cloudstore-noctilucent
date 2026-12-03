@@ -144,6 +144,16 @@ const sagaCompensations = meter.createCounter('saga_compensations', {
 sagaCompensations.add(0, { result: 'released' });
 sagaCompensations.add(0, { result: 'failed' });
 
+// Même chose pour les codes d'erreur du checkout : une série qui naît à 2 donne increase() = 0,
+// donc les PREMIÈRES erreurs d'un code après un (re)démarrage ne comptaient ni dans le SLO C1,
+// ni dans le budget, ni dans « Errors » (vérifié : 2 × 504 et C1 restait à 100 %).
+// Labels identiques à ceux du middleware ci-dessous (status_code en chaîne).
+// 4xx : refus métier (400 validation, 401 jeton, 402 paiement refusé, 404 produit, 409 stock)
+// 5xx : pannes (500 inattendue, 502 dépendance en erreur, 504 dépendance trop lente)
+for (const status of [400, 401, 402, 404, 409, 500, 502, 504]) {
+  httpRequestsTotal.add(0, { method: 'POST', route: '/orders/checkout', status_code: String(status) });
+}
+
 // Heure de démarrage : un redémarrage change cette valeur -> changes(process_start_time_seconds[1h])
 meter
   .createObservableGauge('process_start_time_seconds', { description: 'Start time of the process since unix epoch in seconds' })
