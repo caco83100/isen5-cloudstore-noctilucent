@@ -635,7 +635,7 @@
     {
       "id": 5,
       "type": "logs",
-      "title": "WARN / ERROR logs (click for trace)",
+      "title": "INFO / WARN / ERROR logs (click for trace)",
       "gridPos": {
         "x": 0,
         "y": 19,
@@ -660,7 +660,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{service_name=\"service-a-auth\"} | severity_text=~\"WARN|ERROR\" | line_format `{\"level\":\"{{.severity_text}}\",\"msg\":\"{{__line__}}\",\"route\":\"{{.route}}\",\"status_code\":\"{{.status_code}}\",\"reason\":\"{{.reason}}\",\"user_id\":\"{{.user_id}}\",\"trace_id\":\"{{.trace_id}}\"}`"
+          "expr": "{service_name=\"service-a-auth\"} | severity_text=~\"INFO|WARN|ERROR\" | line_format `{\"level\":\"{{.severity_text}}\",\"msg\":\"{{__line__}}\",\"route\":\"{{.route}}\",\"status_code\":\"{{.status_code}}\",\"reason\":\"{{.reason}}\",\"user_id\":\"{{.user_id}}\",\"trace_id\":\"{{.trace_id}}\"}`"
         }
       ]
     },
