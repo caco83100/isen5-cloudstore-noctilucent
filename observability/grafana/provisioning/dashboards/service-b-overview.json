@@ -17,7 +17,7 @@
     {
       "id": 100,
       "type": "row",
-      "title": "1. SLO - est-ce que je tiens mes objectifs ?",
+      "title": "1. SLO - are we meeting our objectives?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -30,8 +30,8 @@
     {
       "id": 101,
       "type": "gauge",
-      "title": "SLO 1 · dispo ≥ 99,9 %",
-      "description": "SLI = % de POST /inventory/reserve sans erreur 5xx sur la période. Les 409 (rupture de stock) et 400 (requête invalide) sont des refus métier normaux, non comptés comme pannes. B est sur le chemin critique du checkout : même cible que le SLO 1 de C.",
+      "title": "SLO 1 available ≥99.9%",
+      "description": "SLI = percentage of POST /inventory/reserve requests without a 5xx error over the selected period. 409 (out of stock) and 400 (invalid request) are normal business rejections and are not counted as failures. B is on the critical checkout path and has the same target as C's SLO 1.",
       "gridPos": {
         "x": 0,
         "y": 1,
@@ -93,8 +93,8 @@
     {
       "id": 102,
       "type": "gauge",
-      "title": "SLO 2 · 95 % < 100 ms",
-      "description": "SLI = % de POST /inventory/reserve répondus en moins de 100 ms. B travaille en mémoire : 100 ms ne représente que 10 % du budget de 1 s du checkout (SLO 2 de C).",
+      "title": "SLO 2 · 95% <100 ms",
+      "description": "SLI = percentage of POST /inventory/reserve requests answered in under 100 ms. B operates in memory: 100 ms is only 10% of the checkout's 1-second latency budget (C's SLO 2).",
       "gridPos": {
         "x": 5,
         "y": 1,
@@ -156,8 +156,8 @@
     {
       "id": 103,
       "type": "stat",
-      "title": "Budget d'erreur (SLO 1)",
-      "description": "Part du 0,1 % d'échecs (5xx) autorisés par le SLO 1 qui n'est pas encore consommée. Seuils de l'Error Budget Policy du cours : > 20 % vert, 0-20 % orange, < 0 % (budget épuisé) rouge.",
+      "title": "Error budget (SLO 1)",
+      "description": "Share of the 0.1% of failures (5xx) allowed by SLO 1 that has not yet been consumed. Course Error Budget Policy thresholds: > 20% green, 0-20% orange, < 0% (budget exhausted) red.",
       "gridPos": {
         "x": 10,
         "y": 1,
@@ -218,7 +218,7 @@
     {
       "id": 104,
       "type": "stat",
-      "title": "Trafic réservation",
+      "title": "Reservation traffic",
       "description": "",
       "gridPos": {
         "x": 15,
@@ -272,8 +272,8 @@
     {
       "id": 105,
       "type": "stat",
-      "title": "État de B",
-      "description": "UP/DOWN = Prometheus arrive à lire /metrics. Uptime et redémarrages viennent de process_start_time_seconds : un redémarrage (crash, déploiement) remet l'uptime à 0 et incrémente le compteur, alors que le stock et les réservations (en mémoire) sont perdus.",
+      "title": "Service B status",
+      "description": "UP/DOWN = Prometheus can scrape /metrics. Uptime and restarts come from process_start_time_seconds: a restart (crash or deployment) resets uptime to 0 and increments the counter, while in-memory inventory and reservations are lost.",
       "gridPos": {
         "x": 19,
         "y": 1,
@@ -377,7 +377,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "Redémarrages"
+                "value": "Restarts"
               },
               {
                 "id": "thresholds",
@@ -443,7 +443,7 @@
     {
       "id": 200,
       "type": "row",
-      "title": "2. RED - comment se comportent les requêtes ?",
+      "title": "2. RED - how are requests behaving?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -456,7 +456,7 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "Rate - requêtes par seconde (par route)",
+      "title": "Rate - requests/s by route",
       "gridPos": {
         "x": 0,
         "y": 7,
@@ -484,12 +484,12 @@
           "legendFormat": "{{route}}"
         }
       ],
-      "description": "Toutes les requêtes clientes (hors /healthz et /metrics), y compris les JSON invalides (rangés sous leur route) et les routes inconnues (unmatched)."
+      "description": "All client requests (excluding /healthz and /metrics), including invalid JSON (assigned to their route) and unknown routes (unmatched)."
     },
     {
       "id": 2,
       "type": "timeseries",
-      "title": "Errors - % de réponses en erreur 4xx / 5xx (par code)",
+      "title": "Errors - 4xx / 5xx by code",
       "gridPos": {
         "x": 8,
         "y": 7,
@@ -517,12 +517,12 @@
           "legendFormat": "{{status_code}}"
         }
       ],
-      "description": "Numérateur et dénominateur sur le même périmètre que « Rate ». 409 = rupture de stock (refus métier), 400 = requête invalide, 404 = produit ou réservation inconnus, 405 = mauvaise méthode, 413 = corps trop gros. 5xx = panne de B (compte dans le SLO)."
+      "description": "The numerator and denominator use the same scope as \"Rate\". 409 = out of stock (business rejection), 400 = invalid request, 404 = unknown product or reservation, 405 = wrong method, 413 = request body too large. 5xx = Service B failure (counts toward the SLO)."
     },
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Duration - p95 de la latence (par route)",
+      "title": "p95 latency by route",
       "gridPos": {
         "x": 16,
         "y": 7,
@@ -568,12 +568,12 @@
           "legendFormat": "{{route}}"
         }
       ],
-      "description": "p95 par route. Buckets fins sous 5 ms (1 ms, 2,5 ms) : la p95 n'est plus collée à 4,75 ms. Ligne rouge = seuil du SLO 2 (100 ms)."
+      "description": "p95 by route. Fine-grained buckets below 5 ms (1 ms, 2.5 ms) prevent the p95 from sticking at 4.75 ms. Red line = SLO 2 threshold (100 ms)."
     },
     {
       "id": 4,
       "type": "logs",
-      "title": "Logs (cliquer sur une ligne puis View trace in Jaeger)",
+      "title": "Logs (click for trace)",
       "gridPos": {
         "x": 0,
         "y": 15,
@@ -605,7 +605,7 @@
     {
       "id": 5,
       "type": "table",
-      "title": "Traces des réservations (cliquer sur un Trace ID)",
+      "title": "Reservation traces",
       "gridPos": {
         "x": 12,
         "y": 15,
@@ -633,7 +633,7 @@
     {
       "id": 400,
       "type": "row",
-      "title": "3. Métier - le stock et les réservations tiennent-ils ?",
+      "title": "3. Business - are inventory and reservations healthy?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -646,8 +646,8 @@
     {
       "id": 401,
       "type": "bargauge",
-      "title": "Stock par produit",
-      "description": "catalog_stock_units. p-005 est volontairement à 0 (scénario Out-of-Stock).",
+      "title": "Inventory by product",
+      "description": "catalog_stock_units. p-005 is intentionally set to 0 (Out-of-Stock scenario).",
       "gridPos": {
         "x": 0,
         "y": 28,
@@ -710,8 +710,8 @@
     {
       "id": 402,
       "type": "stat",
-      "title": "Réservations actives",
-      "description": "Réservations ni confirmées, ni libérées, ni expirées. Normalement proche de 0 : C confirme (paiement accepté) ou libère (échec) en quelques secondes. Si elle monte, C ne confirme plus et le TTL (2 min) rendra le stock.",
+      "title": "Active reservations",
+      "description": "Reservations that are neither confirmed, released, nor expired. Normally close to 0: C confirms (payment accepted) or releases (failure) within seconds. If this rises, C is no longer confirming reservations and the TTL (2 min) will return the inventory.",
       "gridPos": {
         "x": 8,
         "y": 28,
@@ -772,8 +772,8 @@
     {
       "id": 403,
       "type": "timeseries",
-      "title": "Cycle de vie des réservations (par seconde)",
-      "description": "reserved = stock bloqué ; confirmed = commande payée ; released = compensation de la saga ; expired = réservation abandonnée, stock rendu par le TTL (doit rester à 0).",
+      "title": "Reservation events / sec",
+      "description": "reserved = inventory held; confirmed = order paid; released = saga compensation; expired = abandoned reservation, inventory returned by the TTL (should remain at 0).",
       "gridPos": {
         "x": 13,
         "y": 28,
@@ -821,7 +821,7 @@
     {
       "id": 300,
       "type": "row",
-      "title": "4. USE - est-ce que la machine tient ?",
+      "title": "4. USE - is the machine keeping up?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -834,7 +834,7 @@
     {
       "id": 301,
       "type": "timeseries",
-      "title": "CPU du processus",
+      "title": "Process CPU",
       "gridPos": {
         "x": 0,
         "y": 36,
@@ -866,7 +866,7 @@
     {
       "id": 302,
       "type": "timeseries",
-      "title": "Mémoire du processus",
+      "title": "Process memory",
       "gridPos": {
         "x": 6,
         "y": 36,
@@ -898,7 +898,7 @@
     {
       "id": 303,
       "type": "timeseries",
-      "title": "Saturation : retard boucle d'événements (p99)",
+      "title": "Event loop lag (p99)",
       "gridPos": {
         "x": 12,
         "y": 36,
@@ -930,7 +930,7 @@
     {
       "id": 304,
       "type": "timeseries",
-      "title": "Utilisation de la boucle d'événements",
+      "title": "Event loop utilization",
       "gridPos": {
         "x": 18,
         "y": 36,

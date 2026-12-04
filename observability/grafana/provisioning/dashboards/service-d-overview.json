@@ -30,7 +30,7 @@
       },
       "id": 100,
       "panels": [],
-      "title": "1. SLO - Est-ce que je tiens mes objectifs ?",
+      "title": "1. SLO - are we meeting our objectives?",
       "type": "row"
     },
     {
@@ -38,7 +38,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "SLI = % de POST /payments/charge sans erreur 5xx sur la période. Les 402 (paiement refusé par le prestataire simulé) et 400 (requête invalide) sont des refus métier normaux, non comptés comme pannes. Même cible que C et B (SLO 99,9 % / SLA 99,5 %, cf. cours).",
+      "description": "SLI = percentage of POST /payments/charge requests without a 5xx error during the selected period. 402 (payment declined by the simulated provider) and 400 (invalid request) are normal business rejections and are not counted as failures. Same target as C and B (SLO 99.9% / SLA 99.5%, see course material).",
       "fieldConfig": {
         "defaults": {
           "decimals": 2,
@@ -101,7 +101,7 @@
           "refId": "A"
         }
       ],
-      "title": "SLO 1 - Dispo. paie. (SLO 99,9 %)",
+      "title": "SLO 1: Payment available (99.9%)",
       "type": "gauge"
     },
     {
@@ -109,7 +109,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "SLI = % de POST /payments/charge répondus en moins de 300 ms (SLO choisi par Malo, README de D). Avec la latence simulée à 800 ms (PAYMENT_LATENCY_MS), cette jauge passe au rouge.",
+      "description": "SLI = percentage of POST /payments/charge requests answered in under 300 ms (the SLO chosen by Malo; see Service D's README). With the simulated latency set to 800 ms (PAYMENT_LATENCY_MS), this gauge turns red.",
       "fieldConfig": {
         "defaults": {
           "decimals": 2,
@@ -172,7 +172,7 @@
           "refId": "A"
         }
       ],
-      "title": "SLO 2 - Lat. paie. < 300 ms (SLO 99,5 %)",
+      "title": "Latency <300 ms (SLO 99.5%)",
       "type": "gauge"
     },
     {
@@ -180,7 +180,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Part du 0,1 % d'échecs (5xx) autorisés par le SLO 1 qui n'est pas encore consommée. Seuils de l'Error Budget Policy du cours : > 20 % vert, 0-20 % orange, < 0 % (budget épuisé) rouge.",
+      "description": "Share of the 0.1% of failures (5xx) allowed by SLO 1 that has not yet been consumed. Course Error Budget Policy thresholds: > 20% green, 0-20% orange, < 0% (budget exhausted) red.",
       "fieldConfig": {
         "defaults": {
           "decimals": 2,
@@ -245,7 +245,7 @@
           "refId": "A"
         }
       ],
-      "title": "Budget d'erreur restant",
+      "title": "Remaining error budget",
       "type": "stat"
     },
     {
@@ -308,7 +308,7 @@
           "refId": "A"
         }
       ],
-      "title": "Trafic paiement",
+      "title": "Payment traffic",
       "type": "stat"
     },
     {
@@ -321,7 +321,7 @@
       },
       "id": 200,
       "panels": [],
-      "title": "2. RED - comment se comportent les requêtes ?",
+      "title": "2. RED - how are requests behaving?",
       "type": "row"
     },
     {
@@ -416,7 +416,7 @@
           "refId": "A"
         }
       ],
-      "title": "Rate - paiements par seconde (par code)",
+      "title": "Rate - payments/s by code",
       "type": "timeseries"
     },
     {
@@ -424,7 +424,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "402 = paiement refusé (refus métier, PAYMENT_DECLINE_RATE). 400 = requête invalide. 5xx = panne de D (compte dans le SLO).",
+      "description": "402 = payment declined (business rejection, PAYMENT_DECLINE_RATE). 400 = invalid request. 5xx = Service D failure (counts toward the SLO).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -512,7 +512,7 @@
           "refId": "A"
         }
       ],
-      "title": "Errors - % de réponses en erreur 4xx / 5xx (par code)",
+      "title": "Errors - 4xx / 5xx by code",
       "type": "timeseries"
     },
     {
@@ -520,7 +520,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Ligne rouge = seuil du SLO 2 (300 ms).",
+      "description": "Red line = SLO 2 threshold (300 ms).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -608,7 +608,7 @@
           "refId": "A"
         }
       ],
-      "title": "Duration - p95 de la latence (paiement)",
+      "title": "Payment latency p95",
       "type": "timeseries"
     },
     {
@@ -645,7 +645,7 @@
           "refId": "A"
         }
       ],
-      "title": "Logs (cliquer sur une ligne puis View trace in Jaeger)",
+      "title": "Logs (click for trace)",
       "type": "logs"
     },
     {
@@ -712,7 +712,7 @@
           "service": "service-d-payment"
         }
       ],
-      "title": "Traces des paiements (cliquer sur un Trace ID)",
+      "title": "Payment traces",
       "type": "table"
     },
     {
@@ -725,7 +725,7 @@
       },
       "id": 300,
       "panels": [],
-      "title": "3. USE - est-ce que la machine tient ?",
+      "title": "3. USE - is the machine keeping up?",
       "type": "row"
     },
     {
@@ -818,7 +818,7 @@
           "refId": "A"
         }
       ],
-      "title": "CPU du processus",
+      "title": "Process CPU",
       "type": "timeseries"
     },
     {
@@ -911,7 +911,7 @@
           "refId": "A"
         }
       ],
-      "title": "Mémoire du processus",
+      "title": "Process memory",
       "type": "timeseries"
     },
     {
@@ -1004,7 +1004,7 @@
           "refId": "A"
         }
       ],
-      "title": "Saturation : retard boucle d'événements (p99)",
+      "title": "Event loop lag (p99)",
       "type": "timeseries"
     },
     {
@@ -1097,7 +1097,7 @@
           "refId": "A"
         }
       ],
-      "title": "Utilisation de la boucle d'événements",
+      "title": "Event loop utilization",
       "type": "timeseries"
     }
   ],
