@@ -66,7 +66,7 @@ function withStoreSpan<T extends { status: number; reason?: string }>(operation:
 /**
  * Names the HTTP root span after the route when Express could not resolve it
  * (malformed JSON, wrong method). Peer review of B, dimension 2: these traces were
- * named "POST" with no route and did not show up in "Traces des réservations".
+ * named "POST" with no route and did not show up in "Reservation traces".
  */
 function nameRootSpan(route: string): void {
   if (route === 'unmatched') return;

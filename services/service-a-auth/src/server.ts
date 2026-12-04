@@ -1,11 +1,11 @@
-import './instrumentation'; // S'assure que le SDK démarre avant le reste
+import './observability/instrumentation'; // Ensure the SDK starts before the rest of the app.
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import jwt from 'jsonwebtoken';
-import { LoginRequest, TokenResponse, AuthVerifyResponse, ErrorResponse } from './types';
+import { LoginRequest, TokenResponse, AuthVerifyResponse, ErrorResponse } from './types/auth';
 import { trace, context, propagation, metrics, SpanStatusCode } from '@opentelemetry/api';
-import { prometheusExporter, LATENCY_BUCKETS_S } from './instrumentation'; // Import de l'instance partagée
-import { log, clip } from './logger';
+import { prometheusExporter, LATENCY_BUCKETS_S } from './observability/instrumentation'; // Import the shared instance.
+import { log, clip } from './observability/logger';
 
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 8081;
@@ -13,37 +13,37 @@ const JWT_SECRET = process.env.JWT_SECRET || 'ma_cle_secrete_par_defaut';
 const USING_DEFAULT_SECRET = !process.env.JWT_SECRET;
 const SERVICE_NAME = 'service-a-auth';
 
-// Limites d'entrée : un corps de login n'a jamais besoin de 100 Ko.
+// Input limits: a login request body never needs 100 KB.
 const BODY_LIMIT = '10kb';
 const MAX_USERNAME_LEN = 128;
 const MAX_PASSWORD_LEN = 256;
 
 // ==========================================
-// Métriques
+// Metrics
 // ==========================================
 const meter = metrics.getMeter(SERVICE_NAME);
 
-// RED : toutes les requêtes HTTP
+// RED: all HTTP requests
 const requestCounter = meter.createCounter('http_requests_total', { description: 'Total number of HTTP requests' });
 const requestDuration = meter.createHistogram('http_request_duration_seconds', {
   description: 'Duration of HTTP requests in seconds',
   unit: 's',
-  // Buckets en secondes, avec un découpage fin sous 5 ms (A répond en 1 à 5 ms).
-  // Le bucket 0.1 est conservé : il sert aux SLO « sous 100 ms » du dashboard.
+  // Buckets are in seconds, with fine-grained boundaries below 5 ms (A responds in 1-5 ms).
+  // Keep the 0.1 bucket for the dashboard's "< 100 ms" SLOs.
   advice: { explicitBucketBoundaries: LATENCY_BUCKETS_S },
 });
 
-// MÉTIER : ce que les 4xx racontent vraiment (valeurs bornées -> pas d'explosion de cardinalité)
+// BUSINESS: what the 4xx responses tell us (bounded values -> no cardinality explosion)
 //   result = success | missing_credentials | invalid_field_types | field_too_long | invalid_credentials
 const loginCounter = meter.createCounter('auth_login_total', { description: 'Login attempts, by result' });
 //   result = valid | token_missing | token_expired | token_invalid | token_not_active
 const verifyCounter = meter.createCounter('auth_token_verify_total', { description: 'Token verifications, by result' });
 
-// Initialisation à 0 des séries connues.
-// Un compteur Prometheus n'existe qu'à sa première incrémentation : il apparaît directement à 1,
-// et rate() n'y voit aucune hausse. Sans cette initialisation, le PREMIER refus de chaque type
-// après un démarrage de A serait invisible sur le dashboard (courbes à 0).
-// Les attributs doivent être identiques à ceux du middleware (status_code en nombre).
+// Initialize known series to 0.
+// A Prometheus counter does not exist until its first increment: it appears at 1,
+// which rate() does not see as an increase. Without this initialization, the FIRST
+// rejection of each type after A starts would be invisible on the dashboard (flat at 0).
+// Attributes must match those in the middleware (status_code as a number).
 for (const result of ['success', 'missing_credentials', 'invalid_field_types', 'field_too_long', 'invalid_credentials']) {
   loginCounter.add(0, { result });
 }
@@ -51,14 +51,14 @@ for (const result of ['valid', 'token_missing', 'token_expired', 'token_invalid'
   verifyCounter.add(0, { result });
 }
 const KNOWN_REFUSALS: Array<[method: string, route: string, status_code: number]> = [
-  ['POST', '/auth/login', 400], // champs manquants, mauvais types, trop longs, JSON malformé
-  ['POST', '/auth/login', 401], // identifiants invalides
-  ['POST', '/auth/login', 413], // corps > 10 Ko
-  ['GET', '/auth/verify', 401], // jeton absent, expiré ou invalide
-  ['GET', 'unmatched', 404], // route inconnue
+  ['POST', '/auth/login', 400], // missing fields, wrong types, oversized values, malformed JSON
+  ['POST', '/auth/login', 401], // invalid credentials
+  ['POST', '/auth/login', 413], // body > 10 KB
+  ['GET', '/auth/verify', 401], // missing, expired, or invalid token
+  ['GET', 'unmatched', 404], // unknown route
   ['POST', 'unmatched', 404],
-  // 5xx : ce sont elles que comptent les SLO A1 / A2 (disponibilité). Sans série à 0,
-  // les premières pannes après un (re)démarrage donnaient increase() = 0 : SLO à 100 %.
+  // 5xx responses count toward availability SLOs A1/A2. Without a series initialized to 0,
+  // the first failures after a (re)start produced increase() = 0, leaving the SLO at 100%.
   ['POST', '/auth/login', 500],
   ['GET', '/auth/verify', 500],
 ];
@@ -66,37 +66,37 @@ for (const [method, route, status_code] of KNOWN_REFUSALS) {
   requestCounter.add(0, { route, method, status_code });
 }
 
-// Spans internes (cascade Jaeger) : user store, signature et vérification du JWT
+// Internal spans (Jaeger waterfall): user store, JWT signing, and verification.
 const tracer = trace.getTracer(SERVICE_NAME);
 
 app.use(cors());
 
-// Routes techniques exclues des logs d'accès (voir plus bas)
+// Technical routes excluded from access logs (see below).
 const NOISY_ROUTES = new Set(['/metrics', '/healthz']);
 
-// Marque une requête refusée : le motif sera repris dans le log d'accès, dans le span et dans la métrique.
+// Mark a rejected request so its reason is included in the access log, span, and metric.
 function setReason(res: Response, reason: string): void {
   res.locals.reason = reason;
   trace.getActiveSpan()?.setAttribute('app.rejection.reason', reason);
 }
 
-// Middleware global pour la collecte des métriques RED
+// Global middleware for collecting RED metrics.
 app.use((req, res, next) => {
   const startTime = process.hrtime();
   res.on('finish', () => {
     const duration = process.hrtime(startTime);
     const durationInSeconds = duration[0] + duration[1] / 1e9;
-    // 'unmatched' évite d'exploser la cardinalité avec des URL inconnues (404).
-    // express.json() est monté au niveau de la route (voir /auth/login) : même un
-    // JSON invalide ou trop gros est donc rattaché à /auth/login et plus à 'unmatched'.
+    // 'unmatched' prevents cardinality from exploding due to unknown URLs (404).
+    // express.json() is mounted on the route (see /auth/login), so even invalid or
+    // oversized JSON is attributed to /auth/login rather than 'unmatched'.
     const route = req.route?.path || 'unmatched';
     const attributes = { route, method: req.method, status_code: res.statusCode };
     requestCounter.add(1, attributes);
     requestDuration.record(durationInSeconds, attributes);
 
-    // Log d'accès : un par requête, corrélé à la trace via le contexte actif.
-    // Pas de log pour les sondes techniques (Prometheus scrape /metrics toutes
-    // les 5 s, Docker appelle /healthz) : elles restent comptées dans les métriques.
+    // One access log per request, correlated with the trace through the active context.
+    // No logs for technical probes (Prometheus scrapes /metrics every 5 s and Docker
+    // calls /healthz); they are still counted in the metrics.
     if (NOISY_ROUTES.has(route)) return;
     const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info';
     log(level, `${req.method} ${route} -> ${res.statusCode}`, {
@@ -104,7 +104,7 @@ app.use((req, res, next) => {
       route,
       status_code: res.statusCode,
       duration_ms: Math.round(durationInSeconds * 100000) / 100,
-      reason: res.locals.reason, // présent pour tout refus (4xx) : pourquoi la requête a été rejetée
+      reason: res.locals.reason, // Set for every 4xx rejection: why the request was rejected.
       user_id: res.locals.userId,
     });
   });
@@ -131,15 +131,15 @@ app.get('/metrics', (req: Request, res: Response) => {
 /**
  * POST /auth/login
  * Accepts customer credentials, issues a JWT.
- * express.json() est déclaré ICI (et non globalement) : si le corps est invalide,
- * Express a déjà résolu la route, donc la requête reste étiquetée /auth/login
- * dans les métriques, les logs et les traces.
+ * express.json() is declared HERE (not globally): if the body is invalid,
+ * Express has already resolved the route, so the request remains labeled /auth/login
+ * in metrics, logs, and traces.
  */
 app.post('/auth/login', express.json({ limit: BODY_LIMIT }), (req: Request<{}, {}, LoginRequest>, res: Response<TokenResponse | ErrorResponse>) => {
   const { username, password } = (req.body ?? {}) as LoginRequest;
   const activeSpan = trace.getActiveSpan();
 
-  // 1. Validation de la forme de la requête
+  // 1. Validate the request shape.
   if (!username || !password) {
     setReason(res, 'missing_credentials');
     loginCounter.add(1, { result: 'missing_credentials' });
@@ -159,13 +159,13 @@ app.post('/auth/login', express.json({ limit: BODY_LIMIT }), (req: Request<{}, {
     return res.status(400).json({ error: 'Bad Request', message: 'Username or password too long', status_code: 400 });
   }
 
-  // 2. Vérification des identifiants (mock)
-  // Span interne "user_store.find" : simule la requête à la base d'utilisateurs
+  // 2. Check credentials (mock).
+  // Internal "user_store.find" span: simulates a query to the user database.
   const credentialsOk = tracer.startActiveSpan('user_store.find', (span) => {
     span.setAttributes({ 'db.system': 'in-memory', 'db.operation': 'find_user', 'app.username': clip(username, 64) });
     const ok = username === 'alice' && password === 'mon_password';
     span.setAttribute('app.user.found', ok);
-    // Un refus d'identifiants est une erreur du client (401), pas une panne : on ajoute le motif en event.
+    // Invalid credentials are a client error (401), not a service failure; add the reason as an event.
     if (!ok) span.addEvent('login.rejected', { reason: 'invalid_credentials' });
     span.end();
     return ok;
@@ -178,7 +178,7 @@ app.post('/auth/login', express.json({ limit: BODY_LIMIT }), (req: Request<{}, {
     return res.status(401).json({ error: 'Unauthorized', message: 'Invalid credentials', status_code: 401 });
   }
 
-  // 3. Authentification simulée réussie
+  // 3. Simulated authentication succeeded.
   const userId = 'user-alice-id';
   const expiresInSeconds = 3600; // 1 hour
   const tokenPayload = { user_id: userId, username };
@@ -190,7 +190,7 @@ app.post('/auth/login', express.json({ limit: BODY_LIMIT }), (req: Request<{}, {
     return signed;
   });
 
-  // 4. Contexte de trace et baggage
+  // 4. Trace context and baggage.
   res.locals.userId = userId;
   loginCounter.add(1, { result: 'success' });
   activeSpan?.setAttribute('app.user.id', userId);
@@ -212,7 +212,7 @@ app.get('/auth/verify', (req: Request, res: Response<AuthVerifyResponse | ErrorR
   const token = authHeader?.match(/^Bearer\s+(\S+)$/i)?.[1];
   const activeSpan = trace.getActiveSpan();
 
-  // Jeton absent ou mal formé dans l'en-tête
+  // Missing or malformed token in the header.
   if (!token) {
     setReason(res, 'token_missing');
     verifyCounter.add(1, { result: 'token_missing' });
@@ -221,9 +221,9 @@ app.get('/auth/verify', (req: Request, res: Response<AuthVerifyResponse | ErrorR
   }
 
   try {
-    // Span interne "token.verify" : signature + expiration du JWT.
-    // Un jeton refusé ajoute un span event (raison du refus) au lieu d'une erreur :
-    // c'est une erreur du client (401), pas une panne de A.
+    // Internal "token.verify" span: JWT signature and expiration.
+    // A rejected token adds a span event (the rejection reason) instead of an error:
+    // this is a client error (401), not a Service A failure.
     const decoded = tracer.startActiveSpan('token.verify', (span) => {
       try {
         const payload = jwt.verify(token, JWT_SECRET) as { user_id: string; username?: string; roles?: string[] };
@@ -250,7 +250,7 @@ app.get('/auth/verify', (req: Request, res: Response<AuthVerifyResponse | ErrorR
 
     return res.status(200).json({ valid: true, user_id: decoded.user_id, roles: decoded.roles });
   } catch (error) {
-    // Le motif exact du refus (jeton expiré, signature invalide...) est dans le log, la métrique et le span.
+    // The exact rejection reason (expired token, invalid signature, etc.) is in the log, metric, and span.
     const name = (error as Error).name;
     const reason = name === 'TokenExpiredError' ? 'token_expired' : name === 'NotBeforeError' ? 'token_not_active' : 'token_invalid';
     const detail: Record<string, string | undefined> = {
@@ -258,7 +258,7 @@ app.get('/auth/verify', (req: Request, res: Response<AuthVerifyResponse | ErrorR
       token_not_active: 'Verify rejected: token not yet active',
       token_invalid: 'Verify rejected: token malformed or bad signature',
     };
-    // Pour un jeton expiré, on retrouve à qui il appartenait (lecture SANS vérification : donnée indicative).
+    // For an expired token, retrieve its owner (read WITHOUT verification; informational only).
     const claimed = reason === 'token_expired' ? (jwt.decode(token) as unknown as { user_id?: string } | null) : null;
     const expiredAt = (error as { expiredAt?: Date }).expiredAt;
     setReason(res, reason);
@@ -274,16 +274,16 @@ app.get('/auth/verify', (req: Request, res: Response<AuthVerifyResponse | ErrorR
   }
 });
 
-// Routes inconnues : réponse JSON (et non la page HTML par défaut d'Express) + un log.
+// Unknown routes: return JSON (rather than Express's default HTML page) and write a log.
 app.use((req: Request, res: Response) => {
   setReason(res, 'route_not_found');
   log('warn', 'Route not found', { route: 'unmatched', reason: 'route_not_found', status_code: 404, method: req.method, path: clip(req.path, 100) });
   res.status(404).json({ error: 'Not Found', message: `Route ${req.method} ${clip(req.path, 100)} does not exist`, status_code: 404 });
 });
 
-// Gestionnaire d'erreurs (doit être déclaré APRÈS les routes).
-// express.json() lève une erreur sur un corps mal formé ou trop gros : on répond en JSON.
-// Toute autre erreur -> 500 en JSON.
+// Error handler (must be registered AFTER the routes).
+// express.json() throws on a malformed or oversized body; return a JSON response.
+// Any other error -> JSON 500.
 app.use((err: { type?: string; status?: number; message?: string }, req: Request, res: Response, _next: NextFunction) => {
   const status = err.status && err.status >= 400 && err.status < 500 ? err.status : 500;
   const reason =
@@ -303,13 +303,13 @@ app.use((err: { type?: string; status?: number; message?: string }, req: Request
   res.status(status).json({ error: status < 500 ? 'Bad Request' : 'Internal Server Error', message, status_code: status });
 });
 
-// Un crash silencieux est le pire cas : on le journalise avant de quitter (Docker redémarre le conteneur).
+// A silent crash is the worst case: log it before exiting (Docker restarts the container).
 process.on('unhandledRejection', (reason) => {
   log('error', 'Unhandled promise rejection', { reason: String(reason) });
 });
 process.on('uncaughtException', (err) => {
   log('error', 'Uncaught exception, shutting down', { reason: err.message });
-  setTimeout(() => process.exit(1), 1500); // laisse le temps à l'export OTLP d'envoyer ce dernier log
+  setTimeout(() => process.exit(1), 1500); // Allow the OTLP exporter to send this final log.
 });
 
 app.listen(PORT, '0.0.0.0', () => {

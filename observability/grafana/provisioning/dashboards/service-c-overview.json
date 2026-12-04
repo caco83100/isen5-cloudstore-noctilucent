@@ -17,7 +17,7 @@
     {
       "id": 100,
       "type": "row",
-      "title": "1. SLO - est-ce que je tiens mes objectifs ?",
+      "title": "1. SLO - are we meeting our objectives?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -30,8 +30,8 @@
     {
       "id": 101,
       "type": "gauge",
-      "title": "SLO 1 · Dispo ≥ 99,9 %",
-      "description": "SLI = (checkouts sans 5xx / checkouts) × (part du temps où C répond à Prometheus). Le facteur up rend le SLO sensible à l'arrêt de C lui-même : un service mort ne renvoie pas de 5xx. Les 4xx (401, 402, 409…) sont des refus métier, non comptés comme pannes. Sans trafic sur la période, le SLI vaut la seule disponibilité de C (up).",
+      "title": "SLO 1 availability ≥99.9%",
+      "description": "SLI = (checkouts without 5xx / total checkouts) × (share of time C responds to Prometheus). The up factor makes the SLO sensitive to C itself going down: a stopped service cannot return a 5xx. 4xx responses (401, 402, 409…) are normal business rejections and are not counted as failures. With no traffic during the selected period, the SLI reflects only C's availability (up).",
       "gridPos": {
         "x": 0,
         "y": 1,
@@ -93,8 +93,8 @@
     {
       "id": 102,
       "type": "gauge",
-      "title": "SLO 2 · 95 % < 1 s",
-      "description": "SLI = % de POST /orders/checkout répondus en moins de 1 s. Seuil à 1 s car le paiement (service D) prend ~800 ms par conception. Sans trafic sur la période, la jauge affiche 100 %.",
+      "title": "SLO 2 · 95% <1 s",
+      "description": "SLI = percentage of POST /orders/checkout requests answered in under 1 s. The threshold is 1 s because payment (Service D) takes about 800 ms by design. With no traffic during the selected period, the gauge displays 100%.",
       "gridPos": {
         "x": 5,
         "y": 1,
@@ -156,8 +156,8 @@
     {
       "id": 103,
       "type": "stat",
-      "title": "Budget d'erreur (24 h)",
-      "description": "Part restante des 0,1 % d'échecs autorisés par le SLO 1, calculée sur une fenêtre fixe de 24 h (et non sur la période affichée). Inclut les arrêts de C.",
+      "title": "Error budget",
+      "description": "Share remaining of the 0.1% of failures allowed by SLO 1, calculated over a fixed 24-hour window (not the displayed time range). Includes periods when C is down.",
       "gridPos": {
         "x": 10,
         "y": 1,
@@ -219,8 +219,8 @@
     {
       "id": 105,
       "type": "stat",
-      "title": "Statut de C",
-      "description": "1 = Prometheus arrive à lire /metrics de C (processus vivant), 0 = C arrêté ou planté. Une alerte Grafana se déclenche après 30 s à 0.",
+      "title": "C status",
+      "description": "1 = Prometheus can scrape /metrics from C (process is running); 0 = C is stopped or crashed. A Grafana alert fires after 30 seconds at 0.",
       "gridPos": {
         "x": 14,
         "y": 1,
@@ -295,8 +295,8 @@
     {
       "id": 106,
       "type": "stat",
-      "title": "Indisponibilité (période)",
-      "description": "Durée pendant laquelle C n'a pas répondu à Prometheus sur la période affichée.",
+      "title": "Downtime",
+      "description": "Time during the selected period when C did not respond to Prometheus.",
       "gridPos": {
         "x": 17,
         "y": 1,
@@ -354,8 +354,8 @@
     {
       "id": 107,
       "type": "stat",
-      "title": "Redémarrages (période)",
-      "description": "Nombre de redémarrages de C sur la période (changement de process_start_time_seconds). Un crash suivi d'une relance automatique apparaît ici.",
+      "title": "Restarts",
+      "description": "Number of C restarts during the selected period (change in process_start_time_seconds). A crash followed by an automatic restart appears here.",
       "gridPos": {
         "x": 20,
         "y": 1,
@@ -417,7 +417,7 @@
     {
       "id": 200,
       "type": "row",
-      "title": "2. RED - comment se comportent les requêtes ?",
+      "title": "2. RED - how are requests behaving?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -430,7 +430,7 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "Rate - requêtes/s par route",
+      "title": "Rate - requests/s by route",
       "gridPos": {
         "x": 0,
         "y": 7,
@@ -462,8 +462,8 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "Errors - % en erreur (5xx pannes / 4xx refus)",
-      "description": "5xx = pannes (C ou une dépendance). 4xx = refus métier normaux (jeton, stock, paiement refusé, requête invalide).",
+      "title": "Errors - 4xx / 5xx rate",
+      "description": "5xx = failures (C or a dependency). 4xx = normal business rejections (token, inventory, declined payment, invalid request).",
       "gridPos": {
         "x": 8,
         "y": 7,
@@ -484,7 +484,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "5xx (pannes)"
+              "options": "5xx (failures)"
             },
             "properties": [
               {
@@ -499,7 +499,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "4xx (refus métier)"
+              "options": "4xx (business rejections)"
             },
             "properties": [
               {
@@ -532,7 +532,7 @@
             "uid": "prometheus"
           },
           "expr": "clamp_max((sum(rate(http_requests_total{job=\"service-c-order\", route!~\"/healthz|/readyz|/metrics\", status_code=~\"5..\"}[2m])) or vector(0)) / sum(rate(http_requests_total{job=\"service-c-order\", route!~\"/healthz|/readyz|/metrics\"}[2m])), 1)",
-          "legendFormat": "5xx (pannes)"
+          "legendFormat": "5xx (failures)"
         },
         {
           "refId": "B",
@@ -541,14 +541,14 @@
             "uid": "prometheus"
           },
           "expr": "clamp_max((sum(rate(http_requests_total{job=\"service-c-order\", route!~\"/healthz|/readyz|/metrics\", status_code=~\"4..\"}[2m])) or vector(0)) / sum(rate(http_requests_total{job=\"service-c-order\", route!~\"/healthz|/readyz|/metrics\"}[2m])), 1)",
-          "legendFormat": "4xx (refus métier)"
+          "legendFormat": "4xx (business rejections)"
         }
       ]
     },
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Duration - p95 checkout",
+      "title": "Checkout latency p95",
       "gridPos": {
         "x": 16,
         "y": 7,
@@ -598,7 +598,7 @@
     {
       "id": 400,
       "type": "row",
-      "title": "3. Dépendances - qui casse dans la saga ?",
+      "title": "3. Dependencies - what is failing in the saga?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -611,8 +611,8 @@
     {
       "id": 401,
       "type": "stat",
-      "title": "Dépendances joignables",
-      "description": "Sonde /healthz de A, B et D faite par C toutes les 10 s (métrique checkout_dependency_up).",
+      "title": "Reachable services",
+      "description": "C probes /healthz on A, B, and D every 10 seconds (checkout_dependency_up metric).",
       "gridPos": {
         "x": 0,
         "y": 16,
@@ -688,8 +688,8 @@
     {
       "id": 402,
       "type": "timeseries",
-      "title": "Appels de C en erreur, par dépendance et cause",
-      "description": "http_client_request_duration (instrumentation undici) : server_address = service appelé, error_type = cause (TIMEOUT, ENOTFOUND, EAI_AGAIN, code HTTP…). Les 4xx (refus métier, ex. 401 de A pour un jeton expiré) sont exclues.",
+      "title": "Failed calls by dependency",
+      "description": "http_client_request_duration (undici instrumentation): server_address = called service; error_type = cause (TIMEOUT, ENOTFOUND, EAI_AGAIN, HTTP status code…). 4xx responses (business rejections, e.g. A's 401 for an expired token) are excluded.",
       "gridPos": {
         "x": 5,
         "y": 16,
@@ -733,8 +733,8 @@
     {
       "id": 403,
       "type": "timeseries",
-      "title": "Latence p95 par dépendance",
-      "description": "Temps de réponse vu par C pour chaque appel sortant (A, B, D).",
+      "title": "p95 latency by dependency",
+      "description": "Response time observed by C for each outbound call (A, B, D).",
       "gridPos": {
         "x": 12,
         "y": 16,
@@ -777,8 +777,8 @@
     {
       "id": 404,
       "type": "stat",
-      "title": "Compensations (période)",
-      "description": "Stock rendu à B après un échec de la saga (released) ou rendu impossible (failed : stock bloqué, à traiter).",
+      "title": "Compensations",
+      "description": "Inventory returned to B after a saga failure (released), or a failed compensation (failed: inventory remains held and needs attention).",
       "gridPos": {
         "x": 19,
         "y": 16,
@@ -833,7 +833,7 @@
     {
       "id": 500,
       "type": "row",
-      "title": "4. Logs et traces - pourquoi ça a échoué ?",
+      "title": "4. Logs and traces - why did it fail?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -846,7 +846,7 @@
     {
       "id": 4,
       "type": "logs",
-      "title": "Logs (cliquer sur une ligne puis View trace in Jaeger)",
+      "title": "Logs (click for trace)",
       "gridPos": {
         "x": 0,
         "y": 24,
@@ -878,7 +878,7 @@
     {
       "id": 5,
       "type": "table",
-      "title": "Traces des checkouts (cliquer sur un Trace ID)",
+      "title": "Checkout traces",
       "gridPos": {
         "x": 12,
         "y": 24,
@@ -906,7 +906,7 @@
     {
       "id": 300,
       "type": "row",
-      "title": "5. USE - est-ce que la machine tient ?",
+      "title": "5. USE - is the machine keeping up?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -919,7 +919,7 @@
     {
       "id": 301,
       "type": "timeseries",
-      "title": "CPU du processus",
+      "title": "Process CPU",
       "gridPos": {
         "x": 0,
         "y": 37,
@@ -951,7 +951,7 @@
     {
       "id": 302,
       "type": "timeseries",
-      "title": "Mémoire du processus",
+      "title": "Process memory",
       "gridPos": {
         "x": 6,
         "y": 37,
@@ -983,7 +983,7 @@
     {
       "id": 303,
       "type": "timeseries",
-      "title": "Saturation : retard boucle d'événements (p99)",
+      "title": "Event loop lag (p99)",
       "gridPos": {
         "x": 12,
         "y": 37,
@@ -1015,7 +1015,7 @@
     {
       "id": 304,
       "type": "timeseries",
-      "title": "Utilisation de la boucle d'événements",
+      "title": "Event loop utilization",
       "gridPos": {
         "x": 18,
         "y": 37,
@@ -1047,14 +1047,14 @@
   ],
   "links": [
     {
-      "title": "Vue squad",
+      "title": "Squad overview",
       "type": "link",
       "url": "/d/squad-executive",
       "keepTime": true,
       "icon": "dashboard"
     },
     {
-      "title": "Alertes",
+      "title": "Alerts",
       "type": "link",
       "url": "/alerting/list",
       "icon": "bell"

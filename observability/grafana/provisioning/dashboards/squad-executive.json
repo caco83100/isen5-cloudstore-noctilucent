@@ -1,7 +1,7 @@
 {
   "uid": "squad-executive",
   "title": "CloudStore - Squad Executive Dashboard",
-  "description": "Vue d'équipe A-D : SLO du checkout, RED par service, ressources. Détails : liens en haut à droite.",
+  "description": "Team view A-D: checkout SLOs, RED per service, resources. Details: links at the top right.",
   "tags": [
     "cloudstore",
     "executive"
@@ -16,7 +16,7 @@
   },
   "links": [
     {
-      "title": "Détail A - Auth",
+      "title": "A - Auth details",
       "type": "link",
       "url": "/d/service-a-overview",
       "icon": "dashboard",
@@ -24,7 +24,7 @@
       "keepTime": true
     },
     {
-      "title": "Détail B - Catalog",
+      "title": "B - Catalog details",
       "type": "link",
       "url": "/d/service-b-overview",
       "icon": "dashboard",
@@ -32,7 +32,7 @@
       "keepTime": true
     },
     {
-      "title": "Détail C - Order",
+      "title": "C - Order details",
       "type": "link",
       "url": "/d/service-c-overview",
       "icon": "dashboard",
@@ -40,7 +40,7 @@
       "keepTime": true
     },
     {
-      "title": "Détail D - Payment",
+      "title": "D - Payment details",
       "type": "link",
       "url": "/d/service-d-overview",
       "icon": "dashboard",
@@ -52,7 +52,7 @@
     {
       "id": 100,
       "type": "row",
-      "title": "1. SLO de la squad - chaque service tient-il ses objectifs ?  (C = checkout, A = auth, B = catalogue, D = paiement)",
+      "title": "1. Squad SLOs - is each service meeting its objectives? (C = checkout, A = auth, B = catalog, D = payment)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -65,8 +65,8 @@
     {
       "id": 1000,
       "type": "gauge",
-      "title": "C · Order (checkout, parcours client)",
-      "description": "C1 : dispo ≥ 99,9 %. SLI = % de POST /orders/checkout sans 5xx (401, 402, 409 = refus métier, non comptés). | C2 : < 1 s pour 95 %. SLI = % de POST /orders/checkout répondus en moins de 1 s. Calculé sur la période affichée, mêmes SLI que le dashboard détaillé (lien). C1 inclut up{job=\"service-c-order\"} : le SLO baisse aussi quand C lui-même est arrêté.",
+      "title": "C · Order",
+      "description": "C1: availability ≥ 99.9%. SLI = % of POST /orders/checkout without 5xx (401, 402, 409 = business refusals, not counted). | C2: < 1 s for 95%. SLI = % of POST /orders/checkout answered in under 1 s. Computed over the displayed period, same SLIs as the detailed dashboard (link). C1 includes up{job=\"service-c-order\"}: the SLO also drops when C itself is stopped.",
       "gridPos": {
         "x": 0,
         "y": 1,
@@ -79,7 +79,7 @@
       },
       "links": [
         {
-          "title": "Dashboard détaillé du service C",
+          "title": "Detailed dashboard of service C",
           "url": "/d/service-c-overview"
         }
       ],
@@ -98,7 +98,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "C1 · dispo ≥ 99,9 %"
+                "value": "C1 · avail. ≥ 99.9%"
               },
               {
                 "id": "thresholds",
@@ -134,7 +134,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "C2 · < 1 s pour 95 %"
+                "value": "C2 · < 1 s for 95%"
               },
               {
                 "id": "thresholds",
@@ -177,7 +177,10 @@
         "orientation": "auto",
         "minVizHeight": 75,
         "minVizWidth": 75,
-        "sizing": "auto"
+        "sizing": "auto",
+        "text": {
+          "titleSize": 12
+        }
       },
       "targets": [
         {
@@ -201,12 +204,12 @@
     {
       "id": 1001,
       "type": "gauge",
-      "title": "A · Auth (login et vérification du jeton)",
-      "description": "A1 : login dispo ≥ 99,9 %. SLI = % de POST /auth/login sans 5xx (401 mauvais identifiants = refus métier). | A2 : verify dispo ≥ 99,9 %. SLI = % de GET /auth/verify sans 5xx (401 jeton invalide = refus métier). | A3 : login < 100 ms pour 95 %. SLI = % de POST /auth/login répondus en moins de 100 ms. | A4 : verify < 100 ms pour 95 %. SLI = % de GET /auth/verify répondus en moins de 100 ms. Calculé sur la période affichée, mêmes SLI que le dashboard détaillé (lien).",
+      "title": "A · Auth",
+      "description": "A1: login availability ≥ 99.9%. SLI = % of POST /auth/login without 5xx (401 wrong credentials = business refusal). | A2: verify availability ≥ 99.9%. SLI = % of GET /auth/verify without 5xx (401 invalid token = business refusal). | A3: login < 100 ms for 95%. SLI = % of POST /auth/login answered in under 100 ms. | A4: verify < 100 ms for 95%. SLI = % of GET /auth/verify answered in under 100 ms. Computed over the displayed period, same SLIs as the detailed dashboard (link). When there is no request in the period (for example no login), the gauge shows 100%.",
       "gridPos": {
         "x": 5,
         "y": 1,
-        "w": 9,
+        "w": 10,
         "h": 8
       },
       "datasource": {
@@ -215,7 +218,7 @@
       },
       "links": [
         {
-          "title": "Dashboard détaillé du service A",
+          "title": "Detailed dashboard of service A",
           "url": "/d/service-a-overview"
         }
       ],
@@ -234,7 +237,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "A1 · login dispo ≥ 99,9 %"
+                "value": "A1 · login avail. ≥ 99.9%"
               },
               {
                 "id": "thresholds",
@@ -270,7 +273,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "A2 · verify dispo ≥ 99,9 %"
+                "value": "A2 · verify avail. ≥ 99.9%"
               },
               {
                 "id": "thresholds",
@@ -306,7 +309,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "A3 · login < 100 ms pour 95 %"
+                "value": "A3 · login < 100 ms, 95%"
               },
               {
                 "id": "thresholds",
@@ -342,7 +345,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "A4 · verify < 100 ms pour 95 %"
+                "value": "A4 · verify < 100 ms, 95%"
               },
               {
                 "id": "thresholds",
@@ -385,7 +388,10 @@
         "orientation": "auto",
         "minVizHeight": 75,
         "minVizWidth": 75,
-        "sizing": "auto"
+        "sizing": "auto",
+        "text": {
+          "titleSize": 12
+        }
       },
       "targets": [
         {
@@ -394,7 +400,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_requests_total{job=\"service-a-auth\", route=\"/auth/login\", status_code!~\"5..\"}[$__range])) / sum(rate(http_requests_total{job=\"service-a-auth\", route=\"/auth/login\"}[$__range]))"
+          "expr": "(sum(rate(http_requests_total{job=\"service-a-auth\", route=\"/auth/login\", status_code!~\"5..\"}[$__range])) / sum(rate(http_requests_total{job=\"service-a-auth\", route=\"/auth/login\"}[$__range]))) > -1 or vector(1)"
         },
         {
           "refId": "B",
@@ -402,7 +408,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_requests_total{job=\"service-a-auth\", route=\"/auth/verify\", status_code!~\"5..\"}[$__range])) / sum(rate(http_requests_total{job=\"service-a-auth\", route=\"/auth/verify\"}[$__range]))"
+          "expr": "(sum(rate(http_requests_total{job=\"service-a-auth\", route=\"/auth/verify\", status_code!~\"5..\"}[$__range])) / sum(rate(http_requests_total{job=\"service-a-auth\", route=\"/auth/verify\"}[$__range]))) > -1 or vector(1)"
         },
         {
           "refId": "C",
@@ -410,7 +416,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_request_duration_seconds_bucket{job=\"service-a-auth\", route=\"/auth/login\", le=\"0.1\"}[$__range])) / sum(rate(http_request_duration_seconds_count{job=\"service-a-auth\", route=\"/auth/login\"}[$__range]))"
+          "expr": "(sum(rate(http_request_duration_seconds_bucket{job=\"service-a-auth\", route=\"/auth/login\", le=\"0.1\"}[$__range])) / sum(rate(http_request_duration_seconds_count{job=\"service-a-auth\", route=\"/auth/login\"}[$__range]))) > -1 or vector(1)"
         },
         {
           "refId": "D",
@@ -418,17 +424,17 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_request_duration_seconds_bucket{job=\"service-a-auth\", route=\"/auth/verify\", le=\"0.1\"}[$__range])) / sum(rate(http_request_duration_seconds_count{job=\"service-a-auth\", route=\"/auth/verify\"}[$__range]))"
+          "expr": "(sum(rate(http_request_duration_seconds_bucket{job=\"service-a-auth\", route=\"/auth/verify\", le=\"0.1\"}[$__range])) / sum(rate(http_request_duration_seconds_count{job=\"service-a-auth\", route=\"/auth/verify\"}[$__range]))) > -1 or vector(1)"
         }
       ]
     },
     {
       "id": 1002,
       "type": "gauge",
-      "title": "B · Catalog (réservation du stock)",
-      "description": "B1 : dispo ≥ 99,9 %. SLI = % de POST /inventory/reserve sans 5xx (409 rupture de stock = refus métier). | B2 : < 100 ms pour 95 %. SLI = % de POST /inventory/reserve répondus en moins de 100 ms. Calculé sur la période affichée, mêmes SLI que le dashboard détaillé (lien).",
+      "title": "B · Catalog",
+      "description": "B1: availability ≥ 99.9%. SLI = % of POST /inventory/reserve without 5xx (409 out of stock = business refusal). | B2: < 100 ms for 95%. SLI = % of POST /inventory/reserve answered in under 100 ms. Computed over the displayed period, same SLIs as the detailed dashboard (link).",
       "gridPos": {
-        "x": 14,
+        "x": 15,
         "y": 1,
         "w": 5,
         "h": 8
@@ -439,7 +445,7 @@
       },
       "links": [
         {
-          "title": "Dashboard détaillé du service B",
+          "title": "Detailed dashboard of service B",
           "url": "/d/service-b-overview"
         }
       ],
@@ -458,7 +464,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "B1 · dispo ≥ 99,9 %"
+                "value": "B1 · avail. ≥ 99.9%"
               },
               {
                 "id": "thresholds",
@@ -537,7 +543,10 @@
         "orientation": "auto",
         "minVizHeight": 75,
         "minVizWidth": 75,
-        "sizing": "auto"
+        "sizing": "auto",
+        "text": {
+          "titleSize": 12
+        }
       },
       "targets": [
         {
@@ -561,12 +570,12 @@
     {
       "id": 1003,
       "type": "gauge",
-      "title": "D · Payment (paiement)",
-      "description": "D1 : dispo ≥ 99,9 %. SLI = % de POST /payments/charge sans 5xx (402 paiement refusé = refus métier). | D2 : < 300 ms pour 99,5 %. SLI = % de POST /payments/charge répondus en moins de 300 ms. Calculé sur la période affichée, mêmes SLI que le dashboard détaillé (lien).",
+      "title": "D · Payment",
+      "description": "D1: availability ≥ 99.9%. SLI = % of POST /payments/charge without 5xx (402 payment declined = business refusal). | D2: < 300 ms for 99.5%. SLI = % of POST /payments/charge answered in under 300 ms. Computed over the displayed period, same SLIs as the detailed dashboard (link).",
       "gridPos": {
-        "x": 19,
+        "x": 20,
         "y": 1,
-        "w": 5,
+        "w": 4,
         "h": 8
       },
       "datasource": {
@@ -575,7 +584,7 @@
       },
       "links": [
         {
-          "title": "Dashboard détaillé du service D",
+          "title": "Detailed dashboard of service D",
           "url": "/d/service-d-overview"
         }
       ],
@@ -594,7 +603,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "D1 · dispo ≥ 99,9 %"
+                "value": "D1 · avail. ≥ 99.9%"
               },
               {
                 "id": "thresholds",
@@ -630,7 +639,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "D2 · < 300 ms pour 99,5 %"
+                "value": "D2 · < 300 ms, 99.5%"
               },
               {
                 "id": "thresholds",
@@ -673,7 +682,10 @@
         "orientation": "auto",
         "minVizHeight": 75,
         "minVizWidth": 75,
-        "sizing": "auto"
+        "sizing": "auto",
+        "text": {
+          "titleSize": 12
+        }
       },
       "targets": [
         {
@@ -682,7 +694,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_requests_total{job=\"service-d-payment\", route=\"/payments/charge\", status_code!~\"5..\"}[$__range])) / sum(rate(http_requests_total{job=\"service-d-payment\", route=\"/payments/charge\"}[$__range]))"
+          "expr": "(sum(rate(http_requests_total{job=\"service-d-payment\", route=\"/payments/charge\", status_code!~\"5..\"}[$__range])) / sum(rate(http_requests_total{job=\"service-d-payment\", route=\"/payments/charge\"}[$__range]))) > -1 or vector(1)"
         },
         {
           "refId": "B",
@@ -697,7 +709,7 @@
     {
       "id": 150,
       "type": "row",
-      "title": "2. Checkout et santé - les clients peuvent-ils commander ?",
+      "title": "2. Checkout and health - can customers place orders?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -710,8 +722,8 @@
     {
       "id": 102,
       "type": "gauge",
-      "title": "Latence p95 checkout",
-      "description": "p95 de POST /orders/checkout (service C) sur 5 min. Vert < 500 ms (SLI du cours), orange 0,5-1 s, rouge > 1 s (seuil du SLO C2).",
+      "title": "Checkout p95 latency",
+      "description": "p95 of POST /orders/checkout (service C) over 5 min. Green < 500 ms (course SLI), orange 0.5-1 s, red > 1 s (C2 SLO threshold).",
       "gridPos": {
         "x": 0,
         "y": 10,
@@ -773,8 +785,8 @@
     {
       "id": 103,
       "type": "stat",
-      "title": "Budget d'erreur checkout (SLO C1, 24 h)",
-      "description": "Part du 0,1 % d'échecs (5xx) autorisés par le SLO C1 qui n'est pas encore consommée. Error Budget Policy du cours : > 20 % vert, 0-20 % orange, < 0 % (budget épuisé, feature freeze) rouge.",
+      "title": "Checkout error budget",
+      "description": "SLO C1 over the last 24 h. Share of the 0.1% of failures (5xx) allowed by SLO C1 that has not been consumed yet. Course Error Budget Policy: > 20% green, 0-20% orange, < 0% (budget exhausted, feature freeze) red.",
       "gridPos": {
         "x": 6,
         "y": 10,
@@ -837,8 +849,8 @@
     {
       "id": 104,
       "type": "stat",
-      "title": "Trafic checkout",
-      "description": "Commandes par seconde reçues par C (moyenne 5 min).",
+      "title": "Checkout traffic",
+      "description": "Orders per second received by C (5 min average).",
       "gridPos": {
         "x": 12,
         "y": 10,
@@ -893,8 +905,8 @@
     {
       "id": 105,
       "type": "stat",
-      "title": "Services joignables",
-      "description": "Prometheus arrive-t-il à lire /metrics ? DOWN = conteneur arrêté, planté ou injoignable : premier réflexe en incident.",
+      "title": "Reachable services",
+      "description": "Can Prometheus read /metrics? DOWN = container stopped, crashed or unreachable: first reflex during an incident.",
       "gridPos": {
         "x": 16,
         "y": 10,
@@ -972,7 +984,7 @@
     {
       "id": 200,
       "type": "row",
-      "title": "3. RED - quel service pose problème ?",
+      "title": "3. RED - which service has a problem?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -985,8 +997,8 @@
     {
       "id": 201,
       "type": "stat",
-      "title": "Rate - requêtes / s",
-      "description": "Débit par service (métrique automatique OpenTelemetry, hors /metrics, /healthz et OPTIONS).",
+      "title": "Rate - requests / s",
+      "description": "Throughput per service (automatic OpenTelemetry metric, excluding /metrics, /healthz and OPTIONS).",
       "gridPos": {
         "x": 0,
         "y": 17,
@@ -1043,8 +1055,8 @@
     {
       "id": 202,
       "type": "stat",
-      "title": "Errors - % de réponses 5xx",
-      "description": "Part des réponses 5xx (pannes serveur) par service. Vert < 0,1 % (budget d'un SLO à 99,9 %), orange 0,1-1 %, rouge > 1 %. Les 4xx (refus métier) sont dans les dashboards détaillés.",
+      "title": "Errors - % of 5xx responses",
+      "description": "Share of 5xx responses (server failures) per service. Green < 0.1% (budget of a 99.9% SLO), orange 0.1-1%, red > 1%. 4xx (business refusals) are in the detailed dashboards.",
       "gridPos": {
         "x": 8,
         "y": 17,
@@ -1109,8 +1121,8 @@
     {
       "id": 203,
       "type": "stat",
-      "title": "Duration - latence p95",
-      "description": "p95 par service. Vert < 500 ms, orange 0,5-1 s, rouge > 1 s (mêmes seuils que la jauge du checkout).",
+      "title": "Duration - p95 latency",
+      "description": "p95 per service. Green < 500 ms, orange 0.5-1 s, red > 1 s (same thresholds as the checkout gauge).",
       "gridPos": {
         "x": 16,
         "y": 17,
@@ -1175,7 +1187,7 @@
     {
       "id": 204,
       "type": "timeseries",
-      "title": "Rate dans le temps",
+      "title": "Rate over time",
       "gridPos": {
         "x": 0,
         "y": 22,
@@ -1218,7 +1230,7 @@
     {
       "id": 205,
       "type": "timeseries",
-      "title": "Errors 5xx dans le temps",
+      "title": "5xx errors over time",
       "gridPos": {
         "x": 8,
         "y": 22,
@@ -1279,7 +1291,7 @@
     {
       "id": 206,
       "type": "timeseries",
-      "title": "p95 dans le temps",
+      "title": "p95 over time",
       "gridPos": {
         "x": 16,
         "y": 22,
@@ -1340,7 +1352,7 @@
     {
       "id": 300,
       "type": "row",
-      "title": "4. Ressources - les conteneurs tiennent-ils ?",
+      "title": "4. Resources - are the containers holding up?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -1353,7 +1365,7 @@
     {
       "id": 301,
       "type": "timeseries",
-      "title": "CPU par service",
+      "title": "CPU per service",
       "gridPos": {
         "x": 0,
         "y": 31,
@@ -1392,12 +1404,12 @@
           "legendFormat": "{{job}}"
         }
       ],
-      "description": "Utilisation CPU du processus Node.js (HostMetrics)."
+      "description": "CPU utilization of the Node.js process (HostMetrics)."
     },
     {
       "id": 302,
       "type": "timeseries",
-      "title": "Mémoire par service",
+      "title": "Memory per service",
       "gridPos": {
         "x": 12,
         "y": 31,
@@ -1436,7 +1448,7 @@
           "legendFormat": "{{job}}"
         }
       ],
-      "description": "Mémoire (RSS) du processus Node.js (HostMetrics)."
+      "description": "Memory (RSS) of the Node.js process (HostMetrics)."
     }
   ]
 }

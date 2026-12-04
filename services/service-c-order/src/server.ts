@@ -18,11 +18,11 @@ const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || 'http://service-a:8081'
 const CATALOG_SERVICE_URL = process.env.CATALOG_SERVICE_URL || 'http://service-b:8082';
 const PAYMENT_SERVICE_URL = process.env.PAYMENT_SERVICE_URL || 'http://service-d:8084';
 
-// Fail-fast : un appel vers A, B ou D ne peut pas dépasser ce délai (avant : 4 à 5 s d'attente DNS)
+// Fail fast: calls to A, B, or D cannot exceed this timeout (previously 4-5 s of DNS wait).
 const DOWNSTREAM_TIMEOUT_MS = Number(process.env.DOWNSTREAM_TIMEOUT_MS ?? 2000);
 const PROBE_TIMEOUT_MS = 1000;
 
-// Contrat d'entrée de C (aligné sur celui de B : quantité = entier positif)
+// C's input contract (aligned with B: quantity must be a positive integer).
 const ALLOWED_PAYMENT_METHODS = ['card', 'paypal', 'bank_transfer'];
 const MAX_ITEMS = 50;
 const MAX_QUANTITY = 1000;
@@ -81,7 +81,7 @@ const logger = pino({
   },
 });
 
-// Une Error se sérialise en {} : on extrait ce qui est utile (avant : err={} dans Loki)
+// Error serializes as {}: extract the useful fields (previously Loki showed err={}).
 function errorFields(err: unknown): Record<string, string> {
   if (err instanceof DownstreamError) {
     return { downstream: err.downstream, error_type: err.code, error_message: err.message };
@@ -98,11 +98,11 @@ function errorFields(err: unknown): Record<string, string> {
 }
 
 // ==========================================
-// Crash = log FATAL dans Loki + vidage des exports OTel avant de quitter
+// Crash = FATAL log in Loki + flush OTel exports before exit.
 // ==========================================
-// Avant : le TypeError qui tuait C n'existait que dans `docker compose logs`, et le batch
-// de spans de la requête fautive disparaissait avec le processus.
-// restart: unless-stopped (docker-compose.yml) relance ensuite le conteneur.
+// Previously, the TypeError that killed C appeared only in `docker compose logs`, and the
+// failed request's span batch was lost with the process.
+// restart: unless-stopped (docker-compose.yml) restarts the container afterward.
 let crashing = false;
 function crash(kind: 'uncaughtException' | 'unhandledRejection', err: unknown) {
   if (crashing) return;
@@ -116,7 +116,7 @@ process.on('unhandledRejection', (reason) => crash('unhandledRejection', reason)
 // ==========================================
 // Metrics (OpenTelemetry)
 // ==========================================
-// USE (CPU, mémoire, boucle d'événements) : fournies par instrumentation.ts
+// USE (CPU, memory, event loop) metrics are provided by instrumentation.ts
 // (HostMetrics + RuntimeNodeInstrumentation).
 
 const meter = metrics.getMeter(SERVICE_NAME, '1.1.0');
@@ -125,7 +125,7 @@ const meter = metrics.getMeter(SERVICE_NAME, '1.1.0');
 const tracer = trace.getTracer(SERVICE_NAME, '1.1.0');
 
 // R and E: counts every request, split by method, route and status code
-// (l'exporter Prometheus ajoute "_total" -> http_requests_total)
+// (the Prometheus exporter appends "_total" -> http_requests_total)
 const httpRequestsTotal = meter.createCounter('http_requests', {
   description: 'Total number of HTTP requests',
 });
@@ -136,30 +136,30 @@ const httpRequestDuration = meter.createHistogram('http_request_duration_seconds
   advice: { explicitBucketBoundaries: [0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.3, 0.5, 1, 2.5, 5] },
 });
 
-// Compensations de la saga (stock rendu à B) : released | failed
+// Saga compensations (inventory returned to B): released | failed
 const sagaCompensations = meter.createCounter('saga_compensations', {
   description: 'Saga compensations (inventory release) by result',
 });
-// Séries créées à 0 dès le démarrage : sinon Prometheus ne voit pas la 1re compensation (increase = 0)
+// Create series at 0 on startup; otherwise Prometheus misses the first compensation (increase = 0).
 sagaCompensations.add(0, { result: 'released' });
 sagaCompensations.add(0, { result: 'failed' });
 
-// Même chose pour les codes d'erreur du checkout : une série qui naît à 2 donne increase() = 0,
-// donc les PREMIÈRES erreurs d'un code après un (re)démarrage ne comptaient ni dans le SLO C1,
-// ni dans le budget, ni dans « Errors » (vérifié : 2 × 504 et C1 restait à 100 %).
-// Labels identiques à ceux du middleware ci-dessous (status_code en chaîne).
-// 4xx : refus métier (400 validation, 401 jeton, 402 paiement refusé, 404 produit, 409 stock)
-// 5xx : pannes (500 inattendue, 502 dépendance en erreur, 504 dépendance trop lente)
+// The same applies to checkout error codes: a series first created at 2 yields increase() = 0,
+// so the FIRST errors of each code after a (re)start were excluded from SLO C1,
+// the error budget, and "Errors" (verified: 2 x 504 while C1 remained at 100%).
+// Labels must match those in the middleware below (status_code as a string).
+// 4xx: business rejections (400 validation, 401 token, 402 payment declined, 404 product, 409 inventory)
+// 5xx: failures (500 unexpected, 502 dependency error, 504 dependency timeout)
 for (const status of [400, 401, 402, 404, 409, 500, 502, 504]) {
   httpRequestsTotal.add(0, { method: 'POST', route: '/orders/checkout', status_code: String(status) });
 }
 
-// Heure de démarrage : un redémarrage change cette valeur -> changes(process_start_time_seconds[1h])
+// Start time: a restart changes this value -> changes(process_start_time_seconds[1h]).
 meter
   .createObservableGauge('process_start_time_seconds', { description: 'Start time of the process since unix epoch in seconds' })
   .addCallback((result) => result.observe(STARTED_AT / 1000));
 
-// Santé des dépendances (sonde /healthz de A, B et D toutes les 10 s) : 1 = joignable, 0 = non
+// Dependency health (C probes /healthz on A, B, and D every 10 s): 1 = reachable, 0 = not reachable.
 const dependencyUp: Partial<Record<Downstream, number>> = {};
 meter
   .createObservableGauge('checkout_dependency_up', { description: 'Dependency reachable from service C (1 = up, 0 = down)' })
@@ -169,7 +169,7 @@ meter
     }
   });
 
-// Measures every request for the RED metrics (sans les routes techniques)
+// Measure every request for RED metrics (excluding technical routes).
 app.use((req: Request, res: Response, next: NextFunction) => {
   if (TECHNICAL_ROUTES.includes(req.path)) return next();
   const start = process.hrtime.bigint();
@@ -190,7 +190,7 @@ app.use(cors());
 app.use(express.json());
 
 // ==========================================
-// Appels vers A, B, D : timeout + erreurs explicites
+// Calls to A, B, and D: timeout and explicit errors.
 // ==========================================
 class DownstreamError extends Error {
   constructor(
@@ -226,7 +226,7 @@ async function callDownstream(downstream: Downstream, path: string, init: Reques
   }
 }
 
-// Sonde des dépendances : hors traces (sinon une trace toutes les 10 s par dépendance)
+// Dependency probe: excluded from traces (otherwise one trace every 10 s per dependency).
 async function probeDependencies(): Promise<Record<Downstream, boolean>> {
   const entries = await context.with(suppressTracing(context.active()), () =>
     Promise.all(
@@ -245,7 +245,7 @@ async function probeDependencies(): Promise<Record<Downstream, boolean>> {
     const previous = dependencyUp[name];
     dependencyUp[name] = up ? 1 : 0;
     result[name] = up;
-    // Log seulement aux changements d'état (pas de bruit toutes les 10 s)
+    // Log only when the state changes (avoid noise every 10 s).
     if (previous === 1 && !up) logger.error({ dependency: name }, 'dependency down');
     if (previous === 0 && up) logger.info({ dependency: name }, 'dependency recovered');
   }
@@ -254,14 +254,14 @@ async function probeDependencies(): Promise<Record<Downstream, boolean>> {
 void probeDependencies();
 setInterval(() => void probeDependencies(), 10_000).unref();
 
-// Une route async qui lève une exception -> error handler (500), au lieu de tuer le processus
+// An async route exception goes to the error handler (500) instead of killing the process.
 const asyncRoute =
   (fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>): RequestHandler =>
   (req, res, next) => {
     fn(req, res, next).catch(next);
   };
 
-// Span métier qui englobe une étape de la saga
+// Business span wrapping one saga step.
 function sagaStep<T>(name: string, attributes: Attributes, fn: (span: Span) => Promise<T>): Promise<T> {
   return tracer.startActiveSpan(name, { attributes }, async (span) => {
     try {
@@ -280,7 +280,7 @@ function sagaStep<T>(name: string, attributes: Attributes, fn: (span: Span) => P
 // Sondes
 // ==========================================
 
-// Liveness : le processus répond (utilisée par Prometheus "up" et pour le diagnostic)
+// Liveness: the process responds (used by Prometheus "up" and for diagnostics).
 app.get('/healthz', (_req: Request, res: Response) => {
   res.status(200).json({
     status: 'ok',
@@ -290,8 +290,8 @@ app.get('/healthz', (_req: Request, res: Response) => {
   });
 });
 
-// Readiness : C peut-il vraiment encaisser un checkout ? (A, B et D joignables)
-// Avant : /healthz répondait "ok" même quand 100 % des checkouts échouaient (D arrêté).
+// Readiness: can C handle a checkout? (A, B, and D are reachable)
+// Previously, /healthz returned "ok" even when 100% of checkouts failed (D was down).
 app.get(
   '/readyz',
   asyncRoute(async (_req: Request, res: Response) => {
@@ -315,9 +315,9 @@ app.get('/metrics', (req: Request, res: Response) => {
 });
 
 // ==========================================
-// Validation du corps de la commande
+// Validate the order body.
 // ==========================================
-// Avant : {"items":[null]} lisait item.product_id sur null -> TypeError -> crash de C.
+// Previously, {"items":[null]} read item.product_id from null -> TypeError -> C crashed.
 function validateCheckout(body: unknown): string | null {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     return 'Body must be a JSON object { user_id?, items, payment_method }';
@@ -357,29 +357,29 @@ function validateCheckout(body: unknown): string | null {
 /**
  * POST /orders/checkout
  * Purpose: Coordinates distributed checkout transaction saga.
- * Workflow (chaque étape = un span saga.* dans Jaeger) :
- *   1. saga.verify_auth    : vérifie le jeton auprès de A (GET /auth/verify) -> user_id = celui du jeton
- *   2. saga.reserve_stock  : réserve le stock chez B (POST /inventory/reserve)
- *   3. saga.fetch_prices   : récupère les prix chez B (GET /products) + checkout.compute_total
- *   4. saga.charge_payment : encaisse chez D (POST /payments/charge)
- *   5. saga.confirm_stock  : solde la réservation chez B (POST /inventory/confirm) une fois le paiement accepté
- *   -  saga.compensate     : rend le stock à B (POST /inventory/release) dès qu'un échec survient après l'étape 2
+ * Workflow (each step has a saga.* span in Jaeger):
+ *   1. saga.verify_auth    : verify the token with A (GET /auth/verify) -> user_id comes from the token
+ *   2. saga.reserve_stock  : reserve inventory with B (POST /inventory/reserve)
+ *   3. saga.fetch_prices   : fetch prices from B (GET /products) + checkout.compute_total
+ *   4. saga.charge_payment : charge through D (POST /payments/charge)
+ *   5. saga.confirm_stock  : settle the reservation with B (POST /inventory/confirm) after payment succeeds
+ *   -  saga.compensate     : return inventory to B (POST /inventory/release) if a failure occurs after step 2
  *   6. 201 Created { order_id, status: "CONFIRMED" }
  */
 app.post(
   '/orders/checkout',
   asyncRoute(async (req: Request, res: Response<CheckoutResponse | ErrorResponse>) => {
-    // Identifiant unique même pour 2 commandes reçues dans la même milliseconde
-    // (il sert aussi de clé d'idempotence chez D)
+    // Unique even for two orders received in the same millisecond.
+    // Also used as D's idempotency key.
     const order_id = `ORD-${Date.now()}-${randomUUID().slice(0, 8)}`;
     const body = req.body as Partial<CheckoutRequest> | undefined;
     const claimed_user_id = typeof body?.user_id === 'string' ? body.user_id : undefined;
-    let user_id: string | undefined; // renseigné seulement une fois le jeton vérifié par A
+    let user_id: string | undefined; // Set only after A verifies the token.
 
-    // Champs communs à tous les logs de cette commande
+    // Fields shared by all logs for this order.
     const ctx = () => ({ order_id, user_id, claimed_user_id });
 
-    // C est le point d'entrée : le contexte du client devient un span link (voir instrumentation.ts)
+    // C is the entry point: the client context becomes a span link (see instrumentation.ts).
     const incoming = context.active().getValue(INCOMING_CONTEXT_KEY) as SpanContext | undefined;
 
     return tracer.startActiveSpan(
@@ -389,7 +389,7 @@ app.post(
         links: incoming ? [{ context: incoming, attributes: { 'link.reason': 'client traceparent (not used as parent)' } }] : [],
       },
       async (sagaSpan) => {
-        // Répond une erreur et la logue : 5xx = ERROR (panne), 4xx = WARN (refus métier)
+        // Return and log an error: 5xx = ERROR (failure), 4xx = WARN (business rejection).
         const fail = (status_code: number, message: string, extra: Record<string, unknown> = {}) => {
           if (res.headersSent) return res;
           const fields = { ...ctx(), status_code, reason: message, ...extra };
@@ -404,12 +404,12 @@ app.post(
         };
 
         try {
-          // 1. Validation du corps
+          // 1. Validate the body.
           const invalid = validateCheckout(body);
           if (invalid) return fail(400, invalid);
           const { items, payment_method } = body as CheckoutRequest;
 
-          // 2. Le client doit fournir son jeton (obtenu via POST /auth/login sur A)
+          // 2. The client must provide a token (obtained from POST /auth/login on A).
           const authorization = req.header('authorization');
           if (!authorization) return fail(401, 'Missing authorization token: log in on service A (POST /auth/login)');
 
@@ -419,7 +419,7 @@ app.post(
           let reservation_id: string | undefined;
           let charged = false;
 
-          // Compensation : rend le stock réservé, quel que soit l'échec (y compris réseau / timeout)
+          // Compensation: return reserved inventory for any failure (including network errors/timeouts).
           const compensate = (cause: string) =>
             sagaStep(
               'saga.compensate',
@@ -451,7 +451,7 @@ app.post(
             );
 
           try {
-            // Étape 1 : A vérifie le jeton
+            // Step 1: A verifies the token.
             const auth = await sagaStep('saga.verify_auth', { 'peer.service': 'service-a' }, () =>
               callDownstream('service-a', '/auth/verify', { method: 'GET', headers: { ...headers, Authorization: authorization } }),
             );
@@ -459,18 +459,18 @@ app.post(
               return fail(502, 'Authentication service error', { downstream: 'service-a', downstream_status: auth.status });
             }
             if (!auth.ok || !auth.body?.valid || typeof auth.body?.user_id !== 'string') {
-              // On transmet la raison de A (ex. "Invalid or expired token") : le client sait qu'il doit se reconnecter
+              // Pass A's reason through (e.g. "Invalid or expired token") so the client knows to sign in again.
               const reason = auth.body?.message ? `Authentication failed: ${auth.body.message}` : 'Authentication failed';
               return fail(401, reason);
             }
-            // La commande est passée au nom du titulaire du jeton, jamais du user_id du corps
+            // Place the order for the token owner, never for the user_id in the request body.
             user_id = auth.body.user_id as string;
             sagaSpan.setAttribute('app.user.id', user_id);
             if (claimed_user_id && claimed_user_id !== user_id) {
               sagaSpan.addEvent('user_id.overridden', { claimed_user_id, token_user_id: user_id });
             }
 
-            // Étape 2 : B réserve le stock
+            // Step 2: B reserves inventory.
             const reserve = await sagaStep('saga.reserve_stock', { 'peer.service': 'service-b' }, () =>
               callDownstream('service-b', '/inventory/reserve', { method: 'POST', headers, body: JSON.stringify({ items }) }),
             );
@@ -486,7 +486,7 @@ app.post(
             reservation_id = reserve.body.reservation_id as string;
             sagaSpan.setAttribute('app.reservation.id', reservation_id);
 
-            // Étape 3 : prix (B) + calcul du total
+            // Step 3: fetch prices from B and calculate the total.
             const prices = await sagaStep('saga.fetch_prices', { 'peer.service': 'service-b' }, () =>
               callDownstream('service-b', '/products', { method: 'GET', headers }),
             );
@@ -513,7 +513,7 @@ app.post(
             }
             const total_cents = pricing.total;
 
-            // Étape 4 : D encaisse
+            // Step 4: D charges the payment.
             const charge = await sagaStep('saga.charge_payment', { 'peer.service': 'service-d', 'app.order.total_cents': total_cents }, () =>
               callDownstream('service-d', '/payments/charge', {
                 method: 'POST',
@@ -528,10 +528,10 @@ app.post(
             }
             charged = true;
 
-            // Étape 5 : B solde la réservation (le stock vendu reste décompté).
-            // Review de B : sans cette étape, les réservations des commandes payées n'étaient
-            // jamais purgées. Un échec ici n'annule pas la commande (elle est payée) : il est
-            // logué en ERROR, car B rendra ce stock à l'expiration de la réservation (TTL).
+            // Step 5: B settles the reservation (sold inventory remains deducted).
+            // B's review: without this step, reservations for paid orders were never removed.
+            // A failure here does not cancel the order (it has been paid); log it as ERROR,
+            // because B will return the inventory when the reservation expires (TTL).
             await sagaStep(
               'saga.confirm_stock',
               { 'peer.service': 'service-b', 'app.reservation.id': reservation_id },
@@ -556,7 +556,7 @@ app.post(
               },
             );
 
-            // Étape 6 : confirmation de la commande
+            // Step 6: confirm the order.
             sagaSpan.setAttribute('app.checkout.outcome', 'confirmed');
             logger.info({ ...ctx(), total_cents, reservation_id, transaction_id: charge.body.transaction_id }, 'checkout confirmed');
             return res.status(201).json({
@@ -568,9 +568,9 @@ app.post(
               transaction_id: charge.body.transaction_id,
             });
           } catch (err) {
-            // Avant : aucune compensation ici -> le stock restait réservé quand D était injoignable.
-            // NB : si D a expiré (timeout), le paiement a pu passer malgré tout ; on rend quand même le stock
-            // et on le signale dans le log (cause = downstream_error_after_reserve).
+            // Previously there was no compensation here, so inventory stayed reserved when D was unreachable.
+            // Note: if D timed out, payment may still have succeeded; return the inventory anyway
+            // and record it in the log (cause = downstream_error_after_reserve).
             if (reservation_id && !charged) await compensate('downstream_error_after_reserve');
             if (err instanceof DownstreamError) {
               return fail(err.code === 'TIMEOUT' ? 504 : 502, err.message, errorFields(err));
@@ -578,7 +578,7 @@ app.post(
             throw err;
           }
         } catch (err) {
-          // Erreur inattendue : 500 propre, sans tuer le processus
+          // Unexpected error: return a clean 500 without killing the process.
           return fail(500, 'Unexpected checkout error', errorFields(err));
         } finally {
           sagaSpan.end();
@@ -588,9 +588,9 @@ app.post(
   }),
 );
 
-// Gestionnaire d'erreurs (doit être déclaré APRÈS les routes).
-// express.json() lève une erreur sur un corps mal formé : on répond un 400 en JSON
-// au lieu de la page HTML par défaut d'Express. Toute autre erreur -> 500 en JSON.
+// Error handler (must be registered AFTER the routes).
+// express.json() throws on a malformed body: return a JSON 400 instead of Express's
+// default HTML page. Any other error -> JSON 500.
 app.use((err: { type?: string; status?: number; message?: string }, _req: Request, res: Response, _next: NextFunction) => {
   const status = err.status && err.status >= 400 && err.status < 500 ? err.status : 500;
   const message = err.type === 'entity.parse.failed' ? 'Malformed JSON body' : status < 500 ? err.message ?? 'Bad Request' : 'Unexpected error';

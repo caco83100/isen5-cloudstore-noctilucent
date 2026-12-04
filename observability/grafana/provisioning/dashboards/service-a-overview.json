@@ -18,7 +18,7 @@
     {
       "id": 100,
       "type": "row",
-      "title": "1. SLO - objectifs d'authentification",
+      "title": "1. SLO - authentication objectives",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -31,8 +31,8 @@
     {
       "id": 101,
       "type": "gauge",
-      "title": "Dispo login (SLO 99,9 %)",
-      "description": "Requêtes sans réponse 5xx sur POST /auth/login. Les réponses 4xx sont considérées disponibles.",
+      "title": "Login availability (SLO 99.9%)",
+      "description": "Requests without a 5xx response on POST /auth/login. 4xx responses count as available.",
       "gridPos": {
         "x": 0,
         "y": 1,
@@ -94,8 +94,8 @@
     {
       "id": 102,
       "type": "gauge",
-      "title": "Dispo verify (SLO 99,9 %)",
-      "description": "Requêtes sans réponse 5xx sur GET /auth/verify. Les réponses 4xx sont considérées disponibles.",
+      "title": "Verify availability (99.9%)",
+      "description": "Requests without a 5xx response on GET /auth/verify. 4xx responses count as available.",
       "gridPos": {
         "x": 6,
         "y": 1,
@@ -157,8 +157,8 @@
     {
       "id": 103,
       "type": "gauge",
-      "title": "Login < 100 ms (SLO 95 %)",
-      "description": "Part des POST /auth/login terminés en 100 ms ou moins.",
+      "title": "Login < 100 ms (SLO 95%)",
+      "description": "Percentage of POST /auth/login requests completed in 100 ms or less.",
       "gridPos": {
         "x": 12,
         "y": 1,
@@ -220,8 +220,8 @@
     {
       "id": 104,
       "type": "gauge",
-      "title": "Verify < 100 ms (SLO 95 %)",
-      "description": "Part des GET /auth/verify terminés en 100 ms ou moins.",
+      "title": "Verify < 100 ms (SLO 95%)",
+      "description": "Percentage of GET /auth/verify requests completed in 100 ms or less.",
       "gridPos": {
         "x": 18,
         "y": 1,
@@ -283,8 +283,8 @@
     {
       "id": 105,
       "type": "stat",
-      "title": "Budget d'erreur login restant",
-      "description": "Part du budget d'erreur du SLO de disponibilité (99,9 %) qui reste sur les 7 derniers jours.",
+      "title": "Remaining login error budget",
+      "description": "Share of the availability SLO error budget (99.9%) remaining over the last 7 days.",
       "gridPos": {
         "x": 0,
         "y": 6,
@@ -345,8 +345,8 @@
     {
       "id": 106,
       "type": "stat",
-      "title": "Budget d'erreur verify restant",
-      "description": "Part du budget d'erreur du SLO de disponibilité (99,9 %) qui reste sur les 7 derniers jours.",
+      "title": "Verify error budget left",
+      "description": "Share of the availability SLO error budget (99.9%) remaining over the last 7 days.",
       "gridPos": {
         "x": 6,
         "y": 6,
@@ -407,8 +407,8 @@
     {
       "id": 107,
       "type": "stat",
-      "title": "Trafic d'authentification",
-      "description": "Requêtes login et verify par seconde, moyennées sur 5 minutes.",
+      "title": "Authentication traffic",
+      "description": "Login and token verification requests per second, averaged over 5 minutes.",
       "gridPos": {
         "x": 12,
         "y": 6,
@@ -461,7 +461,7 @@
     {
       "id": 200,
       "type": "row",
-      "title": "2. RED - débit, erreurs et latence",
+      "title": "2. RED - rate, errors, and duration",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -474,7 +474,7 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "Débit - requêtes par seconde",
+      "title": "Rate - requests per second",
       "gridPos": {
         "x": 0,
         "y": 11,
@@ -506,8 +506,8 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "Taux de réponses 5xx (%)",
-      "description": "Part (%) des requêtes qui ont reçu une réponse 5xx (erreur serveur), par route. 0 % = aucune panne : le panneau affiche 0 et non « No data ». Les refus 4xx sont suivis séparément dans le panneau suivant.",
+      "title": "5xx response rate (%)",
+      "description": "Percentage of requests receiving a 5xx response (server error), by route. 0% means no failures: the panel displays 0 instead of \"No data\". 4xx rejections are tracked separately in the next panel.",
       "gridPos": {
         "x": 6,
         "y": 11,
@@ -561,8 +561,8 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Taux de refus client 4xx (%)",
-      "description": "Part (%) de l'ensemble des requêtes de A (login, verify, routes inconnues) qui ont été refusées, par route et code HTTP : 400 = requête mal formée, 401 = identifiants ou jeton refusés, 404 = route inconnue, 413 = corps trop gros. Ces réponses ne consomment pas le budget de disponibilité (seules les 5xx le font, voir le panneau précédent).",
+      "title": "4xx client rejection rate (%)",
+      "description": "Percentage of all requests to A (login, token verification, and unknown routes) that were rejected, by route and HTTP status code: 400 = malformed request, 401 = credentials or token rejected, 404 = unknown route, 413 = request body too large. These responses do not consume the availability budget (only 5xx responses do; see the previous panel).",
       "gridPos": {
         "x": 12,
         "y": 11,
@@ -603,7 +603,7 @@
     {
       "id": 4,
       "type": "timeseries",
-      "title": "Latence p95 par route",
+      "title": "p95 latency by route",
       "gridPos": {
         "x": 18,
         "y": 11,
@@ -635,7 +635,7 @@
     {
       "id": 5,
       "type": "logs",
-      "title": "Logs WARN / ERROR - cliquer sur une ligne puis View trace in Jaeger",
+      "title": "INFO / WARN / ERROR logs (click for trace)",
       "gridPos": {
         "x": 0,
         "y": 19,
@@ -660,14 +660,14 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{service_name=\"service-a-auth\"} | severity_text=~\"WARN|ERROR\" | line_format `{\"level\":\"{{.severity_text}}\",\"msg\":\"{{__line__}}\",\"route\":\"{{.route}}\",\"status_code\":\"{{.status_code}}\",\"reason\":\"{{.reason}}\",\"user_id\":\"{{.user_id}}\",\"trace_id\":\"{{.trace_id}}\"}`"
+          "expr": "{service_name=\"service-a-auth\"} | severity_text=~\"INFO|WARN|ERROR\" | line_format `{\"level\":\"{{.severity_text}}\",\"msg\":\"{{__line__}}\",\"route\":\"{{.route}}\",\"status_code\":\"{{.status_code}}\",\"reason\":\"{{.reason}}\",\"user_id\":\"{{.user_id}}\",\"trace_id\":\"{{.trace_id}}\"}`"
         }
       ]
     },
     {
       "id": 6,
       "type": "table",
-      "title": "Traces passant par A (nom = span racine)",
+      "title": "A traces (root span)",
       "gridPos": {
         "x": 12,
         "y": 19,
@@ -690,12 +690,12 @@
           "limit": 20
         }
       ],
-      "description": "Traces Jaeger contenant au moins un span de service-a-auth. Le nom affiché est celui du span racine : pour le trafic du checkout, c'est donc service-c-order: POST /orders/checkout (C appelle A pour vérifier le jeton). Les sondes /metrics et /healthz ne sont pas tracées."
+      "description": "Jaeger traces containing at least one span from service-a-auth. The displayed name is the root span name: for checkout traffic, this is service-c-order: POST /orders/checkout (C calls A to verify the token). The /metrics and /healthz probes are not traced."
     },
     {
       "id": 250,
       "type": "row",
-      "title": "3. Authentification - qui est refusé, et pourquoi ?",
+      "title": "3. Authentication - who is being rejected, and why?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -708,7 +708,7 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Tentatives de login par résultat",
+      "title": "Login attempts by result",
       "gridPos": {
         "x": 0,
         "y": 32,
@@ -815,12 +815,12 @@
           "legendFormat": "{{result}}"
         }
       ],
-      "description": "Métrique métier auth_login_total. success = connexion réussie ; invalid_credentials = mauvais couple identifiant/mot de passe (401) ; missing_credentials, invalid_field_types, field_too_long = requêtes mal formées (400). Une montée de invalid_credentials signale une tentative de force brute."
+      "description": "Business metric auth_login_total. success = login successful; invalid_credentials = incorrect username/password pair (401); missing_credentials, invalid_field_types, field_too_long = malformed requests (400). A rise in invalid_credentials may indicate a brute-force attempt."
     },
     {
       "id": 8,
       "type": "timeseries",
-      "title": "Vérifications de jeton par résultat",
+      "title": "Token verifications by result",
       "gridPos": {
         "x": 9,
         "y": 32,
@@ -927,13 +927,13 @@
           "legendFormat": "{{result}}"
         }
       ],
-      "description": "Métrique métier auth_token_verify_total. valid = jeton accepté ; token_expired = jeton expiré ; token_invalid = signature fausse ou jeton mal formé ; token_missing = en-tête Authorization absent ou invalide (401)."
+      "description": "Business metric auth_token_verify_total. valid = token accepted; token_expired = expired token; token_invalid = invalid signature or malformed token; token_missing = missing or invalid Authorization header (401)."
     },
     {
       "id": 9,
       "type": "stat",
-      "title": "Service A joignable",
-      "description": "Prometheus arrive-t-il à lire /metrics de A ? DOWN = conteneur arrêté ou planté : dans ce cas les jauges SLO ci-dessus ne bougent plus.",
+      "title": "Service A availability",
+      "description": "Can Prometheus scrape /metrics from A? DOWN = the container is stopped or crashed; the SLO gauges above will not update.",
       "gridPos": {
         "x": 18,
         "y": 32,
@@ -1009,7 +1009,7 @@
     {
       "id": 300,
       "type": "row",
-      "title": "4. Ressources - processus Node.js",
+      "title": "4. Resources - Node.js process",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -1022,7 +1022,7 @@
     {
       "id": 301,
       "type": "timeseries",
-      "title": "CPU du processus",
+      "title": "Process CPU",
       "gridPos": {
         "x": 0,
         "y": 41,
@@ -1054,7 +1054,7 @@
     {
       "id": 302,
       "type": "timeseries",
-      "title": "Mémoire du processus",
+      "title": "Process memory",
       "gridPos": {
         "x": 12,
         "y": 41,

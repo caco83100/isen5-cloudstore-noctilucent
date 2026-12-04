@@ -18,7 +18,7 @@ const sdk = new NodeSDK({
   traceExporter: new OTLPTraceExporter(),
   metricReader: prometheusExporter,
   // Logs -> OTLP gRPC -> otel-collector:4317 -> Loki
-  // (BatchLogRecordProcessor prend un objet { exporter } dans cette version du SDK)
+  // (This SDK version's BatchLogRecordProcessor takes an { exporter } object.)
   logRecordProcessors: [new BatchLogRecordProcessor({ exporter: new OTLPLogExporter() })],
   instrumentations: [
     getNodeAutoInstrumentations({
