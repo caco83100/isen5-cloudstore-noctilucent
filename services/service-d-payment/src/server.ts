@@ -2,7 +2,7 @@ import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import { ChargeRequest, ChargeResponse, ErrorResponse } from './types';
 import { randomUUID } from 'crypto';
-import { trace, SpanStatusCode, metrics } from '@opentelemetry/api'; // Oui j'aurais pu le concaténer avec l'import de metrics mais je préfère garder les choses séparément.
+import { trace, SpanStatusCode, metrics } from '@opentelemetry/api'; // I could have combined this with the metrics import, but prefer keeping them separate.
 import { logs, SeverityNumber } from '@opentelemetry/api-logs';
 
 const app = express();
@@ -11,20 +11,20 @@ const SERVICE_NAME = 'service-d-payment';
 
 const idempotencyStore = new Map<string, ChargeResponse>();
 
-const tracer = trace.getTracer(SERVICE_NAME); // Avec ça je vais pouvoir créer des spans personnalisés.
+const tracer = trace.getTracer(SERVICE_NAME); // Use this to create custom spans.
 
 // ==============================
-// Mes paramètres de simulation :
+// Simulation settings:
 // ==============================
-const PAYMENT_LATENCY_MS = 800; // On fixe une latence arbitraire de 800ms.
+const PAYMENT_LATENCY_MS = 800; // Set an arbitrary delay of 800 ms.
 const PAYMENT_DECLINE_RATE = 0.3;
 
 // ===================================
-// Début de ma fonciton pour les logs.
+// Start of the logging function.
 // ===================================
 type LogLevel = 'info' | 'warn' | 'error';
 
-// Logger OpenTelemetry : les logs émis ici partent au Collector puis dans Loki.
+// OpenTelemetry logger: logs emitted here go to the Collector and then to Loki.
 const otelLogger = logs.getLogger(SERVICE_NAME);
 const SEVERITY: Record<LogLevel, SeverityNumber> = {
   info: SeverityNumber.INFO,
@@ -51,17 +51,17 @@ function log(
 
   console.log(JSON.stringify(logEntry));
 
-  // Même log envoyé à Loki. Le SDK y attache tout seul le trace_id / span_id
-  // du span actif -> lien "View trace in Jaeger" dans Grafana.
+  // Send the same log to Loki. The SDK automatically attaches the trace_id / span_id
+  // of the active span, enabling the "View trace in Jaeger" link in Grafana.
   otelLogger.emit({
     severityNumber: SEVERITY[level],
     severityText: level.toUpperCase(),
     body: message,
-    attributes, // order_id, payment_status... deviennent des champs filtrables dans Loki
+    attributes, // order_id, payment_status, etc. become searchable fields in Loki.
   });
 }
 // =================================
-// Fin de ma fonciton pour les logs.
+// End of the logging function.
 // =================================
 
 
@@ -69,26 +69,26 @@ app.use(cors());
 // express.json() is registered after the metrics middleware (below), so that
 // requests with invalid JSON (400) are counted in the RED metrics too.
 
-/* J'ai déplacé le healthz en bas */
+/* Moved the healthz endpoint below. */
 
 
 // ==========================================
-// Mon espace réservé à faire /metrics
-// Donc sortez d'ma plouze ! >:[
+// My workspace for /metrics.
+// Stay out of my space! >:[
 // ==========================================
 import { prometheusExporter } from './instrumentation';
 
 
-// Ici on récupère le système de métrique auquel nous allons intégrer certaines méthodes (notamment un compteur)
+// Get the meter used to register instruments such as counters.
 const meter = metrics.getMeter(SERVICE_NAME);
 
-// Ici on crée notre compteur de requêtes.
+// Create the request counter.
 const httpRequests = meter.createCounter('http_requests', {
   description: 'Total des requêtes HTTP terminées',
-  unit: '{request}',  // On annonce que nous allons compter des requêtes, ce n'est pas obligatoire de préciser mais c'est mieux pour la documentation. (Oui, la librairie semble comprendre 'request')
+  unit: '{request}',  // The counter records requests. The unit is optional but useful for documentation (the library appears to recognize 'request').
 });
 
-// On initialise notre histogram.
+// Initialize the histogram.
 const httpRequestDuration = meter.createHistogram(
   'http_request_duration',
   {
@@ -103,14 +103,14 @@ const httpErrors = meter.createCounter('http_errors', {
   unit: '{error}',
 });
 
-// Séries d'erreur créées à 0 au démarrage.
-// Un compteur Prometheus n'existe qu'à sa première incrémentation : une série qui naît à 2
-// donne increase() = 0, donc les PREMIÈRES erreurs d'un code après un (re)démarrage ne
-// comptaient ni dans le SLO D1 (5xx), ni dans le budget, ni dans « Errors ».
-// Labels identiques à ceux du middleware ci-dessous (status_code en chaîne).
+// Initialize error series to 0 at startup.
+// A Prometheus counter is created on its first increment: a series first seen at 2
+// yields increase() = 0. As a result, the FIRST errors of a status code after a (re)start
+// were excluded from SLO D1 (5xx), the error budget, and "Errors".
+// Labels must match those in the middleware below (status_code as a string).
 const KNOWN_ERRORS: Array<[method: string, route: string, status_codes: number[]]> = [
-  ['POST', '/payments/charge', [400, 402, 500]], // validation, paiement refusé, erreur interne
-  ['POST', 'unmatched', [400, 404, 413]], // JSON malformé, route inconnue, corps trop gros
+  ['POST', '/payments/charge', [400, 402, 500]], // validation, payment declined, internal error
+  ['POST', 'unmatched', [400, 404, 413]], // malformed JSON, unknown route, request body too large
   ['GET', 'unmatched', [404]],
 ];
 for (const [method, route, statusCodes] of KNOWN_ERRORS) {
@@ -121,10 +121,9 @@ for (const [method, route, statusCodes] of KNOWN_ERRORS) {
   }
 }
 
-// Ici on a notre fonction qui va définir le comportement [du service ?] pour chaque traitement de requêtes.
+// This middleware defines how each request is handled.
 app.use((req: Request, res: Response, next) => {
-  // On ne compte pas le scraping de /metrics
-  // dans les métriques métier.
+  // Do not include /metrics scrapes in business metrics.
   if (req.path === '/metrics') {
     return next();
   }
@@ -135,11 +134,11 @@ app.use((req: Request, res: Response, next) => {
     const durationSeconds =
       Number(process.hrtime.bigint() - start) / 1e9;
 
-    // À la fin de la requête, Express a normalement
-    // résolu la route et fixé le statut HTTP.
-    // req.route est undefined pour une route inconnue ou un JSON invalide
-    // (express.json échoue avant le routage) : ne jamais lire req.route.path ici,
-    // une exception dans ce listener 'finish' ferait planter tout le processus.
+    // By the time the request finishes, Express has normally resolved the route
+    // and set the HTTP status.
+    // req.route is undefined for an unknown route or invalid JSON
+    // (express.json fails before routing): never read req.route.path here,
+    // as an exception in this 'finish' listener would crash the process.
     const route = req.route?.path ?? 'unmatched';
 
     const attributes = {
@@ -148,7 +147,7 @@ app.use((req: Request, res: Response, next) => {
       status_code: String(res.statusCode),
     };
 
-    httpRequests.add(1, attributes);  // Nombre total de requêtes.
+    httpRequests.add(1, attributes);  // Total number of requests.
 
     if (res.statusCode >= 400) {
       httpErrors.add(1, attributes);
@@ -169,7 +168,7 @@ app.use(express.json());
  * GET /metrics
  * Purpose: Prometheus exposition format endpoint.
  * Skeleton: Returns 501 Not Implemented.
- * TODO [Lab 2]: Install OpenTelemetry and implement RED metrics collection (http_requests_total, http_request_duration_seconds). Pour ça on va utiliser OpenTelemetry
+ * TODO [Lab 2]: Install OpenTelemetry and implement RED metrics collection (http_requests_total, http_request_duration_seconds). We will use OpenTelemetry for this.
  */
 app.get('/metrics', (req: Request, res: Response) => {
   prometheusExporter.getMetricsRequestHandler(req, res);
@@ -202,20 +201,20 @@ app.post(
     res: Response<ChargeResponse | ErrorResponse>
   ) => {
     return tracer.startActiveSpan('payment.process', async (span) => {
-      // Fonction pour centraliser les refus.
+      // Centralize rejected requests.
       const rejectValidation = (reason: string) => {
-        // Indiquer que le traitement du paiement a échoué.
+        // Mark payment processing as failed.
         span.setStatus({
           code: SpanStatusCode.ERROR,
           message: reason,
         });
 
-        // Ajouter des informations consultables dans Jaeger.
+        // Add searchable information to Jaeger.
         span.setAttribute('error.type', 'validation_error');
         span.setAttribute('validation.reason', reason);
         span.setAttribute('http.response.status_code', 400);
 
-        // Envoyer également un log dans Loki.
+        // Also send a log to Loki.
         log('warn', 'Payment request rejected', {
           reason,
           status_code: 400,
@@ -228,7 +227,7 @@ app.post(
         });
       };
       try {
-        // On vérifie que le corps de la requête est correctement structuré.
+        // Check that the request body has the expected structure.
         const body: unknown = req.body;
 
         if (
@@ -236,7 +235,7 @@ app.post(
           typeof body !== 'object' ||
           Array.isArray(body)
         ) {
-          // (le log WARN est écrit par rejectValidation : pas de second log ici)
+          // rejectValidation writes the WARN log; do not write a duplicate here.
           return rejectValidation('Request body must be a JSON object');
           //return res.status(400).json({
           //  error: 'Bad Request',
@@ -251,7 +250,7 @@ app.post(
         const missingFields: string[] = [];
         const validationErrors: string[] = [];
 
-        // Vérification de la clé d'idempotence.
+        // Validate the idempotency key.
         if (
           typeof idempotency_key !== 'string' ||
           idempotency_key.trim().length === 0
@@ -259,7 +258,7 @@ app.post(
           missingFields.push('idempotency_key');
         }
 
-        // Vérification de l'identifiant de commande.
+        // Validate the order ID.
         if (
           typeof order_id !== 'string' ||
           order_id.trim().length === 0
@@ -267,7 +266,7 @@ app.post(
           missingFields.push('order_id');
         }
 
-        // Vérification du montant.
+        // Validate the amount.
         if (
           typeof amount_cents !== 'number' ||
           !Number.isSafeInteger(amount_cents) ||
@@ -301,11 +300,11 @@ app.post(
         ) {
           throw new Error('Unexpected invalid payment data');
         }
-        // Ajout d'informations métier au span.
+        // Add business attributes to the span.
         span.setAttribute('payment.order_id', order_id);
         span.setAttribute('payment.amount_cents', amount_cents);
 
-        // Vérification de l'idempotence.
+        // Check for an existing idempotent request.
         const existingPayment = await tracer.startActiveSpan(
           'idempotency_store.lookup',
           async (span) => {
@@ -339,12 +338,12 @@ app.post(
 
         span.setAttribute('payment.idempotency_hit', false);
 
-        // Simulation de la latence du prestataire.
+        // Simulate provider latency.
         await new Promise<void>((resolve) => {
           setTimeout(resolve, PAYMENT_LATENCY_MS);
         });
 
-        // Simulation d'un refus ou d'une acceptation.
+        // Simulate a decline or approval.
         let paymentResponse: ChargeResponse;
         let httpStatus: number;
 
@@ -368,7 +367,7 @@ app.post(
           httpStatus = 200;
         }
 
-        // Mémorisation de la réponse.
+        // Store the response.
         await tracer.startActiveSpan(
           'idempotency_store.write',
           async (span) => {
@@ -408,7 +407,7 @@ app.post(
         log('error', 'Payment processing failed', {
           error: error instanceof Error ? error.message : String(error),
         });
-        // Enregistrement de l'erreur dans la trace.
+        // Record the error in the trace.
         span.recordException(
           error instanceof Error ? error : new Error(String(error))
         );
@@ -425,16 +424,16 @@ app.post(
         });
 
       } finally {
-        // Le span est toujours terminé, même en cas de retour anticipé.
+        // Always end the span, including on early returns.
         span.end();
       }
     });
   }
 );
 
-// Gestionnaire d'erreurs (doit être déclaré APRÈS les routes).
-// express.json() lève une erreur sur un corps mal formé : on répond un 400 en JSON
-// au lieu de la page HTML par défaut d'Express. Toute autre erreur -> 500 en JSON.
+// Error handler (must be registered AFTER the routes).
+// express.json() throws on a malformed body: return a JSON 400 instead of Express's
+// default HTML page. Any other error -> JSON 500.
 app.use((err: { type?: string; status?: number; message?: string }, _req: Request, res: Response, _next: NextFunction) => {
   const status = err.status && err.status >= 400 && err.status < 500 ? err.status : 500;
   const message = err.type === 'entity.parse.failed' ? 'Malformed JSON body' : status < 500 ? err.message ?? 'Bad Request' : 'Unexpected error';

@@ -4,7 +4,7 @@ export interface OrderItem {
 }
 
 export interface CheckoutRequest {
-  // Optionnel et indicatif : C passe la commande au nom du titulaire du jeton (réponse de /auth/verify)
+  // Optional and informational: C attributes the order to the token owner (response from /auth/verify).
   user_id?: string;
   items: OrderItem[];
   payment_method: string;
