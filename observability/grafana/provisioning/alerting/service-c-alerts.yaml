@@ -1,6 +1,6 @@
-# Alertes du service C (Order & Checkout) - provisionnées au démarrage de Grafana.
-# Review du service C : "Add a downtime panel and an alert on up == 0".
-# Visibles dans Grafana > Alerting > Alert rules (dossier CloudStore).
+# Service C (Order & Checkout) alerts - provisioned when Grafana starts.
+# Service C review: "Add a downtime panel and an alert on up == 0".
+# Visible in Grafana > Alerting > Alert rules (CloudStore folder).
 apiVersion: 1
 groups:
   - orgId: 1
@@ -8,9 +8,9 @@ groups:
     folder: CloudStore
     interval: 30s
     rules:
-      # C ne répond plus à Prometheus (processus arrêté ou planté)
+      # C no longer responds to Prometheus (stopped or crashed process).
       - uid: service-c-down
-        title: "Service C DOWN (checkout indisponible)"
+        title: "Service C DOWN (checkout unavailable)"
         condition: C
         data:
           - refId: A
@@ -36,12 +36,12 @@ groups:
         execErrState: Alerting
         labels: { severity: critical, service: service-c-order }
         annotations:
-          summary: "Service C ne répond plus : plus aucun checkout possible"
-          runbook: "docker compose ps service-c ; docker compose logs --tail=50 service-c ; Loki : {service_name=\"service-c-order\"} | severity_text=\"FATAL\""
+          summary: "Service C is no longer responding: checkouts are unavailable."
+          runbook: "docker compose ps service-c ; docker compose logs --tail=50 service-c ; Loki: {service_name=\"service-c-order\"} | severity_text=\"FATAL\""
 
-      # Une dépendance de C (A, B ou D) est injoignable : les checkouts échouent
+      # A dependency of C (A, B, or D) is unreachable: checkouts will fail.
       - uid: service-c-dependency-down
-        title: "Service C : dépendance injoignable (A, B ou D)"
+        title: "Service C: dependency unreachable (A, B, or D)"
         condition: C
         data:
           - refId: A
@@ -67,4 +67,4 @@ groups:
         execErrState: Alerting
         labels: { severity: critical, service: service-c-order }
         annotations:
-          summary: "C ne joint plus {{ $labels.dependency }} : les checkouts vont échouer en 502/504"
+          summary: "C can no longer reach {{ $labels.dependency }}: checkouts will fail with 502/504."
