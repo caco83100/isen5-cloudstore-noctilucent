@@ -1,11 +1,11 @@
-import './instrumentation'; // Ensure the SDK starts before the rest of the app.
+import './observability/instrumentation'; // Ensure the SDK starts before the rest of the app.
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import jwt from 'jsonwebtoken';
-import { LoginRequest, TokenResponse, AuthVerifyResponse, ErrorResponse } from './types';
+import { LoginRequest, TokenResponse, AuthVerifyResponse, ErrorResponse } from './types/auth';
 import { trace, context, propagation, metrics, SpanStatusCode } from '@opentelemetry/api';
-import { prometheusExporter, LATENCY_BUCKETS_S } from './instrumentation'; // Import the shared instance.
-import { log, clip } from './logger';
+import { prometheusExporter, LATENCY_BUCKETS_S } from './observability/instrumentation'; // Import the shared instance.
+import { log, clip } from './observability/logger';
 
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 8081;
