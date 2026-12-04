@@ -16,8 +16,10 @@ const tracer = trace.getTracer(SERVICE_NAME); // Use this to create custom spans
 // ==============================
 // Simulation settings:
 // ==============================
-const PAYMENT_LATENCY_MS = 800; // Set an arbitrary delay of 800 ms.
-const PAYMENT_DECLINE_RATE = 0.3;
+// Set to 0 to disable the simulated delay; use a larger value in milliseconds to model provider latency.
+const PAYMENT_LATENCY_MS = 0;
+// Set to 0 to disable simulated declines; values from 0 to 1 set the decline probability (e.g. 0.3 = 30%).
+const PAYMENT_DECLINE_RATE = 0;
 
 // ===================================
 // Start of the logging function.
@@ -338,10 +340,12 @@ app.post(
 
         span.setAttribute('payment.idempotency_hit', false);
 
-        // Simulate provider latency.
-        await new Promise<void>((resolve) => {
-          setTimeout(resolve, PAYMENT_LATENCY_MS);
-        });
+        if (PAYMENT_LATENCY_MS > 0) {
+          // Simulate provider latency.
+          await new Promise<void>((resolve) => {
+            setTimeout(resolve, PAYMENT_LATENCY_MS);
+          });
+        }
 
         // Simulate a decline or approval.
         let paymentResponse: ChargeResponse;
