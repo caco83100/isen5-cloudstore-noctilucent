@@ -17,7 +17,7 @@ const tracer = trace.getTracer(SERVICE_NAME); // Use this to create custom spans
 // Simulation settings:
 // ==============================
 // Set to 0 to disable the simulated delay; use a larger value in milliseconds to model provider latency.
-const PAYMENT_LATENCY_MS = 3000;
+const PAYMENT_LATENCY_MS = 0;
 // Set to 0 to disable simulated declines; values from 0 to 1 set the decline probability (e.g. 0.3 = 30%).
 const PAYMENT_DECLINE_RATE = 0;
 
